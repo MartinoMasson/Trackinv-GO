@@ -1,0 +1,123 @@
+package landing
+
+import "trackinv.com/internal/views/components"
+
+templ SiteHeader(estaLogueado bool) {
+    <header class="sticky top-0 z-50 border-b border-border/70 bg-background/80 backdrop-blur-md">
+        <div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5">
+
+            <a
+                href="#top"
+                class="flex items-center gap-2"
+                aria-label="Trackinv inicio"
+            >
+                <img
+                    src="/static/images/logo.png"
+                    alt="Trackinv"
+                    width="168"
+                    height="64"
+                    class="h-8 w-auto dark:brightness-0 dark:invert"
+                />
+                <span class="font-bold text-foreground">
+                    Trackinv
+                </span>
+            </a>
+
+            <div class="flex items-center gap-2">
+
+                <!-- Alternar tema -->
+                <button
+                    id="theme-toggle"
+                    type="button"
+                    aria-label="Activar modo oscuro"
+                    class="inline-flex size-9 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:text-foreground"
+                >
+                    <!-- Luna -->
+                    <span id="theme-moon">
+                        @components.Moon()
+                    </span>
+
+                    <!-- Sol -->
+                    <span id="theme-sun" class="hidden">
+                        @components.Sun()
+                    </span>
+                </button>
+
+                if !estaLogueado {
+                    <button
+                        type="button"
+                        data-open-auth="login"
+                        class="hidden rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 md:inline-flex"
+                    >
+                        Iniciar sesión
+                    </button>
+
+                    <button
+                        type="button"
+                        data-open-auth="registro"
+                        class="hidden rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 md:inline-flex"
+                    >
+                        Registrarse
+                    </button>
+                } else {
+                    <a
+                        href="/dashboard"
+                        class="hidden rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 md:inline-flex"
+                    >
+                        Ir a dashboard
+                    </a>
+                }
+
+                <!-- Menú móvil -->
+                <button
+                    id="mobile-menu-toggle"
+                    type="button"
+                    aria-label="Abrir menú"
+                    aria-controls="mobile-menu"
+                    aria-expanded="false"
+                    class="inline-flex size-9 items-center justify-center rounded-full border border-border text-foreground md:hidden"
+                >
+                    <span id="menu-icon">
+                        @components.Menu()
+                    </span>
+
+                    <span id="close-icon" class="hidden">
+                        @components.X()
+                    </span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Navegación móvil -->
+        <nav
+            id="mobile-menu"
+            class="hidden border-t border-border bg-background px-5 py-4 md:hidden"
+            aria-label="Móvil"
+        >
+            <div class="mt-3 flex flex-col gap-2">
+                if !estaLogueado {
+                    <a
+                        href="/login"
+                        class="w-full rounded-full bg-primary px-5 py-2.5 text-center text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                    >
+                        Iniciar sesión
+                    </a>
+
+                    <a
+                        href="/login?modo=registro"
+                        class="w-full rounded-full bg-primary px-5 py-2.5 text-center text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                    >
+                        Registrarse
+                    </a>
+                } else {
+                    <a
+                        href="/dashboard"
+                        class="w-full rounded-full bg-primary px-5 py-2.5 text-center text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                    >
+                        Ir a dashboard
+                    </a>
+                }
+            </div>
+        </nav>
+    </header>
+}

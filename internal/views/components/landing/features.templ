@@ -1,0 +1,56 @@
+package landing
+
+import "trackinv.com/internal/views/components"
+
+type FeatureItem struct {
+    Icon  string
+    Title string
+    Desc  string
+}
+
+type FeaturesContent struct {
+    Eyebrow string
+    Titulo  string
+    Parrafo string
+    Items   []FeatureItem
+}
+
+templ Features(content FeaturesContent) {
+    <section id="producto" class="border-y border-border bg-secondary/40">
+        <div class="mx-auto w-full max-w-6xl px-5 py-16 lg:py-24">
+
+            <div class="max-w-2xl">
+                <span class="text-xs font-semibold uppercase tracking-widest text-steel">
+                    { content.Eyebrow }
+                </span>
+
+                <h2 class="mt-3 text-balance text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                    { content.Titulo }
+                </h2>
+
+                <p class="mt-4 text-pretty leading-relaxed text-muted-foreground">
+                    { content.Parrafo }
+                </p>
+            </div>
+
+            <div class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                for _, f := range content.Items {
+                    <div class="group rounded-2xl border border-border bg-card p-6 transition-shadow hover:shadow-[0_18px_40px_-28px_rgba(30,45,65,0.5)]">
+
+                        <div class="flex size-11 items-center justify-center rounded-xl bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                            @components.GetIcon(f.Icon, "size-5")
+                        </div>
+
+                        <h3 class="mt-5 text-lg font-semibold text-foreground">
+                            { f.Title }
+                        </h3>
+
+                        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+                            { f.Desc }
+                        </p>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}

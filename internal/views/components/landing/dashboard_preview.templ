@@ -1,0 +1,45 @@
+package landing
+
+type PreviewImage struct {
+    Src string
+    Alt string
+}
+
+type DashboardPreviewContent struct {
+    UrlBarra string
+    ImgLight PreviewImage
+    ImgDark  PreviewImage
+}
+
+templ DashboardPreview(content DashboardPreviewContent) {
+    <section class="mx-auto w-full max-w-6xl px-5 pb-8">
+        <div class="overflow-hidden rounded-3xl border border-border bg-card shadow-[0_40px_80px_-40px_rgba(30,45,65,0.45)]">
+
+            <div class="flex items-center gap-2 border-b border-border bg-secondary/60 px-4 py-3">
+                <span class="size-3 rounded-full bg-destructive/60"></span>
+                <span class="size-3 rounded-full bg-beige"></span>
+                <span class="size-3 rounded-full bg-gain/70"></span>
+
+                <span class="ml-3 rounded-md bg-card px-3 py-1 font-mono text-xs text-muted-foreground">
+                    { content.UrlBarra }
+                </span>
+            </div>
+
+            <img
+                src={ content.ImgLight.Src }
+                alt={ content.ImgLight.Alt }
+                width="1247"
+                height="803"
+                class="block h-auto w-full dark:hidden"
+            />
+
+            <img
+                src={ content.ImgDark.Src }
+                alt={ content.ImgDark.Alt }
+                width="1247"
+                height="803"
+                class="hidden h-auto w-full dark:block"
+            />
+        </div>
+    </section>
+}
