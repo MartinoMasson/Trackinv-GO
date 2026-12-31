@@ -9,48 +9,29 @@ El objetivo es gestionar productos, usuarios y operaciones de compra, integrando
 ## Estructura del Proyecto
 
 ```
-Carrito/
-├── api/                # Lógica principal del servidor Go
+internal/
+├── auth/
+├── config/
+├── handlers/
+│   └── market_handler.go
 │
-├── db/                 # Configuración y acceso a la base de datos
-│ ├── schema/           # Esquemas SQL (tablas, constraints, etc.)
-│ │ └── schema.sql
-│ ├── queries/          # Consultas SQL definidas para sqlc
-│ │ └── queries.sql
-│ └── sqlc/             # Código Go generado automáticamente por sqlc
-│   ├── db.go
+├── services/
+│   └── market_service.go
+│
+├── marketdata/
+│   ├── provider.go
 │   ├── models.go
-│   └── queries.sql.go
+│   │
+│   ├── finnhub/
+│   │   └── client.go
+│   │
+│   ├── alphavantage/
+│   │   └── client.go
+│   │
+│   └── yahoo/
+│       └── client.go
 │
-│── handle/             # Código Go encargado de manejar operaciones CRUD
-│ ├── auth.go
-│ ├── trackinv.go
-| ├── product.go
-│ └── ventas.go
-|
-│── views/             # Plantillas (templates) usadas por el servidor Go│ 
-| ├── trackinv.templ
-| ├── ventas_view.templ
-| ├── components.templ
-| ├── layout_productos.templ
-│ ├── layout_user.templ
-| ├── layout.templ
-| ├── login_view.templ
-│ ├── new_producto.templ
-│ ├── new_usuario.templ
-│ ├── productos_view.templ
-│ └── register_view.templ
-|
-├── static/             # Archivos estáticos (CSS, imágenes, etc.)
-├── sqlc.yaml           # Configuración de sqlc
-├── main.go         
-├── docker-compose.yml  # Configuración para levantar la app con Docker
-├── go.mod              # Módulo Go
-├── go.sum              # Dependencias verificadas de Go
-├── about.html          # Página About
-├── README.md           # Documentación del proyecto
-├── .dockerignore       # Archivos y carpetas a ignorar por Docker
-└── .gitignore          # Archivos y carpetas a ignorar por Git
+└── views/
 ```
 
 ---
@@ -103,6 +84,7 @@ Instalar docker compose
 Aclaracion: docker compose o docker-compose (CON GUION) segun la version de docker Compose instalada. 
           - en caso de tener la version CON GUION modificar en el makefile para poder ejecutar.
 
-Tomas Ilari, Martino Masson, Juan Abraham
+Martino Masson
 
 Repositorio: [GitHub - Carrito](https://github.com/IlariTomas/Carrito)
+
