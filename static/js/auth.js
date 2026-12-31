@@ -37,13 +37,18 @@
     function limpiarErrores() {
         loginError.replaceChildren();
         registroError.replaceChildren();
-        googleError.textContent = "";
+        googleError.replaceChildren();
     }
 
     function mostrarError(elemento, mensaje) {
         if (!elemento) return;
 
-        elemento.textContent = mensaje;
+        const alerta = document.createElement("div");
+        alerta.className = "auth-alert-error";
+        alerta.setAttribute("role", "alert");
+        alerta.textContent = mensaje;
+
+        elemento.replaceChildren(alerta);
     }
 
     // ==========================================
@@ -141,10 +146,11 @@
         const password = registroForm.elements.namedItem("password")?.value;
         const confirmar = registroForm.elements.namedItem("confirm_password")?.value;
 
-        registroError.textContent = "";
+        registroError.replaceChildren();
 
         if (!password || !confirmar) {
             event.preventDefault();
+            event.stopPropagation();
 
             mostrarError(
                 registroError,
@@ -156,6 +162,7 @@
 
         if (password !== confirmar) {
             event.preventDefault();
+            event.stopPropagation();
 
             mostrarError(
                 registroError,
@@ -167,19 +174,31 @@
 
         if (!cumpleRequisitos(password)) {
             event.preventDefault();
+            event.stopPropagation();
 
             mostrarError(
                 registroError,
                 "La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula, un número y un símbolo. Máximo 72 bytes."
             );
         }
-    });
+    }, { capture: true });
 
     // ==========================================
     // GOOGLE LOGIN
     // ==========================================
 
     let googleInicializado = false;
+
+    function extraerMensajeError(html, fallback) {
+        if (!html) return fallback;
+        try {
+            const doc = new DOMParser().parseFromString(html, "text/html");
+            const text = doc.body?.textContent?.trim();
+            return text || fallback;
+        } catch {
+            return fallback;
+        }
+    }
 
     async function handleGoogleSuccess(response) {
         if (!response?.credential) {
@@ -190,7 +209,7 @@
             return;
         }
 
-        googleError.textContent = "";
+        googleError.replaceChildren();
 
         try {
             const body = new URLSearchParams({
@@ -214,8 +233,9 @@
             }
 
             if (!result.ok) {
+                const html = await result.text();
                 throw new Error(
-                    "No se pudo iniciar sesión con Google."
+                    extraerMensajeError(html, "No se pudo iniciar sesión con Google.")
                 );
             }
 
@@ -240,12 +260,15 @@
 
         const ancho = Math.min(
             380,
-            Math.max(200, googleContainer.clientWidth)
+            Math.max(200, googleContainer.clientWidth || 320)
         );
 
+        const isDark = document.documentElement.classList.contains("dark");
+
         google.accounts.id.renderButton(googleContainer, {
-            theme: "filled_black",
+            theme: isDark ? "filled_black" : "outline",
             size: "large",
+            shape: "pill",
             width: ancho,
             text: modo === "registro"
                 ? "signup_with"
@@ -279,6 +302,15 @@
             registroSection.hidden ? "login" : "registro"
         );
     }
+
+    // Re-renderizar botón de Google al cambiar entre modo claro y oscuro
+    new MutationObserver(() => {
+        if (!googleInicializado) return;
+        renderGoogle(registroSection.hidden ? "login" : "registro");
+    }).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["class"]
+    });
 
     // Disponible para el evento onload del SDK de Google.
     window.initGoogleAuth = initGoogle;
@@ -323,7 +355,7 @@
 
         // Permitir que HTMX muestre el HTML de errores
         // devuelto por los handlers.
-        if (status >= 400 && status < 500) {
+        if (status >= 400) {
             event.detail.shouldSwap = true;
             event.detail.isError = false;
         }
@@ -340,11 +372,19 @@
 
         const xhr = event.detail.xhr;
 
+        if (xhr.status === 0) {
+            mostrarError(
+                loginError,
+                "No se pudo conectar con el servidor. Intentá nuevamente."
+            );
+            return;
+        }
+
         const requiereVerificacion = xhr.getResponseHeader(
             "X-Requiere-Verificacion"
         );
 
-        if (requiereVerificacion === "true") {
+        if (requiereVerificacion === "true" && loginVerification) {
             loginVerification.hidden = false;
         }
     });

@@ -3,14 +3,17 @@ package auth
 templ AlertError(message string) {
     <div
         role="alert"
-        class="auth-error"
+        class="auth-alert-error"
     >
         { message }
     </div>
 }
 
 templ AlertSuccess(message string) {
-    <div class="auth-alert-success">
+    <div
+        role="status"
+        class="auth-alert-success"
+    >
         { message }
     </div>
 }

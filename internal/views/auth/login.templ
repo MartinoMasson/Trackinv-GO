@@ -53,7 +53,7 @@ templ Login(modo string, googleClientID string) {
 
         <div class="google-container">
             <div id="google-login"></div>
-            <div id="google-error" role="alert" aria-live="polite"></div>
+            <div id="google-error" class="auth-message" role="alert" aria-live="polite"></div>
         </div>
     </div>
 }
@@ -62,6 +62,8 @@ templ LoginFields() {
     <form
         id="login-form"
         class="auth-form"
+        method="post"
+        action="/auth/login"
         hx-post="/auth/login"
         hx-target="#login-error"
         hx-swap="innerHTML"
@@ -74,6 +76,7 @@ templ LoginFields() {
                 type="email"
                 name="email"
                 autocomplete="email"
+                placeholder="tu@email.com"
                 class="auth-input"
                 required
             />
@@ -118,6 +121,8 @@ templ RegistroFields() {
     <form
         id="registro-form"
         class="auth-form"
+        method="post"
+        action="/auth/signup"
         hx-post="/auth/signup"
         hx-target="#registro-error"
         hx-swap="innerHTML"
@@ -130,6 +135,7 @@ templ RegistroFields() {
                 type="text"
                 name="name"
                 autocomplete="name"
+                placeholder="Tu nombre"
                 class="auth-input"
                 required
             />
@@ -142,6 +148,7 @@ templ RegistroFields() {
                 type="email"
                 name="email"
                 autocomplete="email"
+                placeholder="tu@email.com"
                 class="auth-input"
                 required
             />
@@ -150,16 +157,13 @@ templ RegistroFields() {
         <div class="auth-field">
             <div class="auth-label-row">
                 <label for="registro-password">Contraseña</label>
-                @TooltipRequisitos()
+                @TooltipRequisitos("registro-password-requirements")
             </div>
             @PasswordField("registro-password", "password", "new-password")
         </div>
 
         <div class="auth-field">
-            <div class="auth-label-row">
-                <label for="registro-confirmar">Confirmar contraseña</label>
-                @TooltipRequisitos()
-            </div>
+            <label for="registro-confirmar">Confirmar contraseña</label>
             @PasswordField("registro-confirmar", "confirm_password", "new-password")
         </div>
 
@@ -179,6 +183,7 @@ templ PasswordField(id string, name string, autocomplete string) {
             type="password"
             name={ name }
             autocomplete={ autocomplete }
+            placeholder="••••••••"
             class="auth-input"
             required
         />
@@ -201,15 +206,15 @@ templ PasswordField(id string, name string, autocomplete string) {
     </div>
 }
 
-templ TooltipRequisitos() {
+templ TooltipRequisitos(tooltipID string) {
     <span class="requirements">
         <button
             type="button"
             class="requirements-trigger"
             aria-label="Ver requisitos de contraseña"
-            aria-describedby="password-requirements"
+            aria-describedby={ tooltipID }
         >?</button>
-        <span id="password-requirements" class="requirements-content" role="tooltip">
+        <span id={ tooltipID } class="requirements-content" role="tooltip">
             Mínimo 8 caracteres, una mayúscula, una minúscula,
             un número y un símbolo. Máximo 72 bytes.
         </span>

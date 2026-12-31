@@ -26,9 +26,10 @@ templ Home(
             if !estaLogueado {
                 <dialog
                     id="auth-modal"
-                    class="m-auto w-full max-w-sm rounded-2xl border-0 bg-transparent p-0 backdrop:bg-black/50"
+                    class="auth-modal"
+                    aria-label="Iniciar sesión o registrarse"
                 >
-                        @auth.Login("login", googleClientID)
+                    @auth.Login("login", googleClientID)
                 </dialog>
             }
         </div>

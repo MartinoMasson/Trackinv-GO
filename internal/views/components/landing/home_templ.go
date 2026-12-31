@@ -89,7 +89,7 @@ func Home(
 				return templ_7745c5c3_Err
 			}
 			if !estaLogueado {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<dialog id=\"auth-modal\" class=\"m-auto w-full max-w-sm rounded-2xl border-0 bg-transparent p-0 backdrop:bg-black/50\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<dialog id=\"auth-modal\" class=\"auth-modal\" aria-label=\"Iniciar sesión o registrarse\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

@@ -76,3 +76,18 @@ func CerrarSesion(ctx context.Context, w http.ResponseWriter, r *http.Request, q
 		SameSite: http.SameSiteLaxMode,
 	})
 }
+
+// EstaAutenticado indica si la request trae una cookie de sesión vigente y de un usuario activo.
+func EstaAutenticado(r *http.Request, queries *sqlc.Queries) bool {
+	cookie, err := r.Cookie(CookieName)
+	if err != nil || cookie.Value == "" {
+		return false
+	}
+
+	user, err := queries.GetSessionUser(r.Context(), hashToken(cookie.Value))
+	if err != nil {
+		return false
+	}
+
+	return user.Estado != "INACTIVO"
+}

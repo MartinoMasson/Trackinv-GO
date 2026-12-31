@@ -106,7 +106,7 @@ func Login(modo string, googleClientID string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</div><div class=\"auth-divider\"><span></span> <small>o</small> <span></span></div><div class=\"google-container\"><div id=\"google-login\"></div><div id=\"google-error\" role=\"alert\" aria-live=\"polite\"></div></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</div><div class=\"auth-divider\"><span></span> <small>o</small> <span></span></div><div class=\"google-container\"><div id=\"google-login\"></div><div id=\"google-error\" class=\"auth-message\" role=\"alert\" aria-live=\"polite\"></div></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -135,7 +135,7 @@ func LoginFields() templ.Component {
 			templ_7745c5c3_Var5 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<form id=\"login-form\" class=\"auth-form\" hx-post=\"/auth/login\" hx-target=\"#login-error\" hx-swap=\"innerHTML\" hx-disabled-elt=\"find button[type='submit']\"><div class=\"auth-field\"><label for=\"login-email\">Email</label> <input id=\"login-email\" type=\"email\" name=\"email\" autocomplete=\"email\" class=\"auth-input\" required></div><div class=\"auth-field\"><label for=\"login-password\">Contraseña</label>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<form id=\"login-form\" class=\"auth-form\" method=\"post\" action=\"/auth/login\" hx-post=\"/auth/login\" hx-target=\"#login-error\" hx-swap=\"innerHTML\" hx-disabled-elt=\"find button[type='submit']\"><div class=\"auth-field\"><label for=\"login-email\">Email</label> <input id=\"login-email\" type=\"email\" name=\"email\" autocomplete=\"email\" placeholder=\"tu@email.com\" class=\"auth-input\" required></div><div class=\"auth-field\"><label for=\"login-password\">Contraseña</label>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -172,11 +172,11 @@ func RegistroFields() templ.Component {
 			templ_7745c5c3_Var6 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<form id=\"registro-form\" class=\"auth-form\" hx-post=\"/auth/signup\" hx-target=\"#registro-error\" hx-swap=\"innerHTML\" hx-disabled-elt=\"find button[type='submit']\"><div class=\"auth-field\"><label for=\"registro-name\">Nombre</label> <input id=\"registro-name\" type=\"text\" name=\"name\" autocomplete=\"name\" class=\"auth-input\" required></div><div class=\"auth-field\"><label for=\"registro-email\">Email</label> <input id=\"registro-email\" type=\"email\" name=\"email\" autocomplete=\"email\" class=\"auth-input\" required></div><div class=\"auth-field\"><div class=\"auth-label-row\"><label for=\"registro-password\">Contraseña</label>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<form id=\"registro-form\" class=\"auth-form\" method=\"post\" action=\"/auth/signup\" hx-post=\"/auth/signup\" hx-target=\"#registro-error\" hx-swap=\"innerHTML\" hx-disabled-elt=\"find button[type='submit']\"><div class=\"auth-field\"><label for=\"registro-name\">Nombre</label> <input id=\"registro-name\" type=\"text\" name=\"name\" autocomplete=\"name\" placeholder=\"Tu nombre\" class=\"auth-input\" required></div><div class=\"auth-field\"><label for=\"registro-email\">Email</label> <input id=\"registro-email\" type=\"email\" name=\"email\" autocomplete=\"email\" placeholder=\"tu@email.com\" class=\"auth-input\" required></div><div class=\"auth-field\"><div class=\"auth-label-row\"><label for=\"registro-password\">Contraseña</label>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = TooltipRequisitos().Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = TooltipRequisitos("registro-password-requirements").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -188,15 +188,7 @@ func RegistroFields() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</div><div class=\"auth-field\"><div class=\"auth-label-row\"><label for=\"registro-confirmar\">Confirmar contraseña</label>")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = TooltipRequisitos().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</div><div class=\"auth-field\"><label for=\"registro-confirmar\">Confirmar contraseña</label>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -204,7 +196,7 @@ func RegistroFields() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</div><div id=\"registro-error\" class=\"auth-message\" role=\"alert\" aria-live=\"polite\"></div><button type=\"submit\" class=\"btn-gold\"><span class=\"btn-normal\">Crear cuenta</span> <span class=\"btn-loading\">Creando cuenta…</span></button></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</div><div id=\"registro-error\" class=\"auth-message\" role=\"alert\" aria-live=\"polite\"></div><button type=\"submit\" class=\"btn-gold\"><span class=\"btn-normal\">Crear cuenta</span> <span class=\"btn-loading\">Creando cuenta…</span></button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -233,59 +225,59 @@ func PasswordField(id string, name string, autocomplete string) templ.Component 
 			templ_7745c5c3_Var7 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<div class=\"password-field\"><input id=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<div class=\"password-field\"><input id=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var8 string
 		templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(id)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/auth/login.templ`, Line: 178, Col: 19}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/auth/login.templ`, Line: 182, Col: 19}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" type=\"password\" name=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "\" type=\"password\" name=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var9 string
 		templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(name)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/auth/login.templ`, Line: 180, Col: 23}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/auth/login.templ`, Line: 184, Col: 23}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" autocomplete=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" autocomplete=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var10 string
 		templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(autocomplete)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/auth/login.templ`, Line: 181, Col: 39}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/auth/login.templ`, Line: 185, Col: 39}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "\" class=\"auth-input\" required> <button type=\"button\" class=\"eye-button\" data-password-toggle=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" placeholder=\"••••••••\" class=\"auth-input\" required> <button type=\"button\" class=\"eye-button\" data-password-toggle=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var11 string
 		templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(id)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/auth/login.templ`, Line: 189, Col: 37}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/auth/login.templ`, Line: 194, Col: 37}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "\" aria-label=\"Mostrar contraseña\" aria-pressed=\"false\"><span class=\"eye-open\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "\" aria-label=\"Mostrar contraseña\" aria-pressed=\"false\"><span class=\"eye-open\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -293,7 +285,7 @@ func PasswordField(id string, name string, autocomplete string) templ.Component 
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</span> <span class=\"eye-closed\" hidden>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</span> <span class=\"eye-closed\" hidden>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -301,7 +293,7 @@ func PasswordField(id string, name string, autocomplete string) templ.Component 
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "</span></button></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</span></button></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -309,7 +301,7 @@ func PasswordField(id string, name string, autocomplete string) templ.Component 
 	})
 }
 
-func TooltipRequisitos() templ.Component {
+func TooltipRequisitos(tooltipID string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -330,7 +322,33 @@ func TooltipRequisitos() templ.Component {
 			templ_7745c5c3_Var12 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<span class=\"requirements\"><button type=\"button\" class=\"requirements-trigger\" aria-label=\"Ver requisitos de contraseña\" aria-describedby=\"password-requirements\">?</button> <span id=\"password-requirements\" class=\"requirements-content\" role=\"tooltip\">Mínimo 8 caracteres, una mayúscula, una minúscula, un número y un símbolo. Máximo 72 bytes.</span></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<span class=\"requirements\"><button type=\"button\" class=\"requirements-trigger\" aria-label=\"Ver requisitos de contraseña\" aria-describedby=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var13 string
+		templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(tooltipID)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/auth/login.templ`, Line: 215, Col: 40}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "\">?</button> <span id=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var14 string
+		templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(tooltipID)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/auth/login.templ`, Line: 217, Col: 28}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\" class=\"requirements-content\" role=\"tooltip\">Mínimo 8 caracteres, una mayúscula, una minúscula, un número y un símbolo. Máximo 72 bytes.</span></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

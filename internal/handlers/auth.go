@@ -22,11 +22,19 @@ import (
 	views "trackinv.com/internal/views/auth"
 )
 
+func renderAuthError(w http.ResponseWriter, r *http.Request, status int, message string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	if err := views.AlertError(message).Render(r.Context(), w); err != nil {
+		slog.Error("error renderizando alerta de auth", "err", err)
+	}
+}
+
 // --- LOGIN ---
 func ProcessLoginHandler(queries *sqlc.Queries, isProd bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := r.ParseForm(); err != nil {
-			views.AlertError("Error leyendo datos del formulario.").Render(r.Context(), w)
+			renderAuthError(w, r, http.StatusBadRequest, "Error leyendo datos del formulario.")
 			return
 		}
 
@@ -34,37 +42,38 @@ func ProcessLoginHandler(queries *sqlc.Queries, isProd bool) http.HandlerFunc {
 		password := r.FormValue("password")
 
 		if email == "" || password == "" {
-			views.AlertError("Completa email y contraseña.").Render(r.Context(), w)
+			renderAuthError(w, r, http.StatusBadRequest, "Completa email y contraseña.")
 			return
 		}
 
 		user, err := queries.GetUserForAuth(r.Context(), email)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
-				views.AlertError("Email o contraseña incorrectos.").Render(r.Context(), w)
+				renderAuthError(w, r, http.StatusUnauthorized, "Email o contraseña incorrectos.")
 				return
 			}
-			views.AlertError("Ocurrió un error interno. Intenta más tarde.").Render(r.Context(), w)
+			slog.Error("error consultando usuario para login", "err", err)
+			renderAuthError(w, r, http.StatusInternalServerError, "Ocurrió un error interno. Intenta más tarde.")
 			return
 		}
 
 		// 1. Verificar bloqueo temporal
 		if user.BloqueadoHasta.Valid && user.BloqueadoHasta.Time.After(time.Now()) {
-			views.AlertError("Cuenta bloqueada temporalmente. Intenta más tarde.").Render(r.Context(), w)
+			renderAuthError(w, r, http.StatusTooManyRequests, "Cuenta bloqueada temporalmente. Intenta más tarde.")
 			slog.Warn("login fallido: cuenta bloqueada temporalmente", "email", email)
 			return
 		}
 
 		// 2. Verificar estado de la cuenta
 		if user.Estado == "INACTIVO" {
-			views.AlertError("Tu cuenta se encuentra inactiva.").Render(r.Context(), w)
+			renderAuthError(w, r, http.StatusForbidden, "Tu cuenta se encuentra inactiva.")
 			slog.Warn("login fallido: cuenta inactiva", "email", email)
 			return
 		}
 
 		// 3. Cuenta creada solo con Google (sin password)
 		if !user.Password.Valid {
-			views.AlertError("Esta cuenta usa inicio de sesión con Google.").Render(r.Context(), w)
+			renderAuthError(w, r, http.StatusForbidden, "Esta cuenta usa inicio de sesión con Google.")
 			slog.Warn("login fallido: cuenta de Google", "email", email)
 			return
 		}
@@ -74,13 +83,14 @@ func ProcessLoginHandler(queries *sqlc.Queries, isProd bool) http.HandlerFunc {
 			if _, errLock := queries.RegisterFailedLogin(r.Context(), user.ID); errLock != nil && !errors.Is(errLock, sql.ErrNoRows) {
 				slog.Error("error registrando intento fallido", "user_id", user.ID, "err", errLock)
 			}
-			views.AlertError("Email o contraseña incorrectos.").Render(r.Context(), w)
+			renderAuthError(w, r, http.StatusUnauthorized, "Email o contraseña incorrectos.")
 			return
 		}
 
 		// 5. Verificar email (si corresponde)
 		if !user.EmailVerified && (!user.VerificationExpira.Valid || user.VerificationExpira.Time.Before(time.Now())) {
-			views.AlertError("Verificá tu email para continuar.").Render(r.Context(), w)
+			w.Header().Set("X-Requiere-Verificacion", "true")
+			renderAuthError(w, r, http.StatusForbidden, "Verificá tu email para continuar.")
 			return
 		}
 
@@ -92,7 +102,8 @@ func ProcessLoginHandler(queries *sqlc.Queries, isProd bool) http.HandlerFunc {
 		}
 
 		if err := auth.CrearSesion(r.Context(), w, queries, user.ID, isProd); err != nil {
-			views.AlertError("No se pudo iniciar la sesión.").Render(r.Context(), w)
+			slog.Error("error creando sesión", "user_id", user.ID, "err", err)
+			renderAuthError(w, r, http.StatusInternalServerError, "No se pudo iniciar la sesión.")
 			return
 		}
 
@@ -104,7 +115,13 @@ func ProcessLoginHandler(queries *sqlc.Queries, isProd bool) http.HandlerFunc {
 func ProcessLoginGoogleHandler(queries *sqlc.Queries, googleClientID string, isProd bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := r.ParseForm(); err != nil {
-			views.AlertError("Error leyendo datos de Google.").Render(r.Context(), w)
+			renderAuthError(w, r, http.StatusBadRequest, "Error leyendo datos de Google.")
+			return
+		}
+
+		if googleClientID == "" {
+			slog.Error("login con Google fallido: GOOGLE_CLIENT_ID no configurada")
+			renderAuthError(w, r, http.StatusServiceUnavailable, "El inicio de sesión con Google no está configurado.")
 			return
 		}
 
@@ -112,14 +129,14 @@ func ProcessLoginGoogleHandler(queries *sqlc.Queries, googleClientID string, isP
 		credential := r.FormValue("credential")
 		if credential == "" {
 			slog.Warn("login fallido: token de Google faltante")
-			views.AlertError("Token de Google faltante.").Render(r.Context(), w)
+			renderAuthError(w, r, http.StatusBadRequest, "Token de Google faltante.")
 			return
 		}
 
 		payload, err := idtoken.Validate(r.Context(), credential, googleClientID)
 		if err != nil {
 			slog.Warn("token de Google inválido", "err", err)
-			views.AlertError("No se pudo validar tu cuenta de Google.").Render(r.Context(), w)
+			renderAuthError(w, r, http.StatusUnauthorized, "No se pudo validar tu cuenta de Google.")
 			return
 		}
 
@@ -134,7 +151,7 @@ func ProcessLoginGoogleHandler(queries *sqlc.Queries, googleClientID string, isP
 
 		if googleID == "" || email == "" || !emailVerified {
 			slog.Warn("login fallido: datos de Google inválidos", "googleID", googleID, "email", email, "emailVerified", emailVerified)
-			views.AlertError("Tu cuenta de Google no tiene el email verificado.").Render(r.Context(), w)
+			renderAuthError(w, r, http.StatusForbidden, "Tu cuenta de Google no tiene el email verificado.")
 			return
 		}
 
@@ -147,32 +164,36 @@ func ProcessLoginGoogleHandler(queries *sqlc.Queries, googleClientID string, isP
 		if err == nil {
 			if user.Estado == "INACTIVO" {
 				slog.Warn("login fallido: cuenta inactiva", "user_id", user.ID)
-				views.AlertError("Tu cuenta se encuentra inactiva.").Render(r.Context(), w)
+				renderAuthError(w, r, http.StatusForbidden, "Tu cuenta se encuentra inactiva.")
 				return
 			}
 			userID = user.ID
 		} else if !errors.Is(err, sql.ErrNoRows) {
-			views.AlertError("Ocurrió un error interno. Intenta más tarde.").Render(r.Context(), w)
+			slog.Error("error consultando usuario de Google", "err", err)
+			renderAuthError(w, r, http.StatusInternalServerError, "Ocurrió un error interno. Intenta más tarde.")
 			return
 		} else {
 			// 2. No existe por google_id: revisar si ya existe por email para vincular la cuenta
 			existing, errEmail := queries.GetUserByEmail(r.Context(), email)
 			if errEmail == nil {
-				slog.Warn("login fallido: cuenta existente", "user_id", existing.ID)
 				if existing.Estado == "INACTIVO" {
-					views.AlertError("Tu cuenta se encuentra inactiva.").Render(r.Context(), w)
+					slog.Warn("login fallido: cuenta inactiva", "user_id", existing.ID)
+					renderAuthError(w, r, http.StatusForbidden, "Tu cuenta se encuentra inactiva.")
 					return
 				}
 				if existing.GoogleID.Valid && existing.GoogleID.String != googleID {
-					views.AlertError("Este email ya está vinculado a otra cuenta de Google.").Render(r.Context(), w)
+					slog.Warn("login fallido: email vinculado a otra cuenta de Google", "user_id", existing.ID)
+					renderAuthError(w, r, http.StatusConflict, "Este email ya está vinculado a otra cuenta de Google.")
 					return
 				}
+				slog.Info("vinculando cuenta existente con Google", "user_id", existing.ID)
 				linked, errLink := queries.LinkGoogleAccount(r.Context(), sqlc.LinkGoogleAccountParams{
 					ID:       existing.ID,
 					GoogleID: nullGoogleID,
 				})
 				if errLink != nil {
-					views.AlertError("Ocurrió un error interno. Intenta más tarde.").Render(r.Context(), w)
+					slog.Error("error vinculando cuenta con Google", "user_id", existing.ID, "err", errLink)
+					renderAuthError(w, r, http.StatusInternalServerError, "Ocurrió un error interno. Intenta más tarde.")
 					return
 				}
 				userID = linked.ID
@@ -184,18 +205,21 @@ func ProcessLoginGoogleHandler(queries *sqlc.Queries, googleClientID string, isP
 					Name:     name,
 				})
 				if errCreate != nil {
-					views.AlertError("Ocurrió un error interno. Intenta más tarde.").Render(r.Context(), w)
+					slog.Error("error creando usuario de Google", "err", errCreate)
+					renderAuthError(w, r, http.StatusInternalServerError, "Ocurrió un error interno. Intenta más tarde.")
 					return
 				}
 				userID = created.ID
 			} else {
-				views.AlertError("Ocurrió un error interno. Intenta más tarde.").Render(r.Context(), w)
+				slog.Error("error consultando email para Google", "err", errEmail)
+				renderAuthError(w, r, http.StatusInternalServerError, "Ocurrió un error interno. Intenta más tarde.")
 				return
 			}
 		}
 
 		if err := auth.CrearSesion(r.Context(), w, queries, userID, isProd); err != nil {
-			views.AlertError("No se pudo iniciar la sesión.").Render(r.Context(), w)
+			slog.Error("error creando sesión de Google", "user_id", userID, "err", err)
+			renderAuthError(w, r, http.StatusInternalServerError, "No se pudo iniciar la sesión.")
 			return
 		}
 
@@ -215,11 +239,11 @@ func LogoutHandler(queries *sqlc.Queries, isProd bool) http.HandlerFunc {
 		auth.CerrarSesion(r.Context(), w, r, queries, isProd)
 
 		if r.Header.Get("HX-Request") == "true" {
-			w.Header().Set("HX-Redirect", "/login")
+			w.Header().Set("HX-Redirect", "/")
 			w.WriteHeader(http.StatusOK)
 			return
 		}
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		http.Redirect(w, r, "/", http.StatusSeeOther)
 	}
 }
 
@@ -272,6 +296,7 @@ func ProcessSignupHandler(queries *sqlc.Queries, isProd bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := r.ParseForm(); err != nil {
 			slog.Error("error parseando formulario", "err", err)
+			renderAuthError(w, r, http.StatusBadRequest, "Error leyendo datos del formulario.")
 			return
 		}
 
@@ -282,34 +307,36 @@ func ProcessSignupHandler(queries *sqlc.Queries, isProd bool) http.HandlerFunc {
 		confirmPassword := r.FormValue("confirm_password")
 
 		if nombre == "" || email == "" || password == "" || confirmPassword == "" {
-			views.AlertError("Completa todos los campos.").Render(r.Context(), w)
+			renderAuthError(w, r, http.StatusBadRequest, "Completa todos los campos.")
 			return
 		}
 
 		if _, err := mail.ParseAddress(email); err != nil {
-			views.AlertError("Ingresá un email válido.").Render(r.Context(), w)
+			renderAuthError(w, r, http.StatusBadRequest, "Ingresá un email válido.")
 			return
 		}
 
 		if password != confirmPassword {
-			views.AlertError("Las contraseñas no coinciden.").Render(r.Context(), w)
+			renderAuthError(w, r, http.StatusBadRequest, "Las contraseñas no coinciden.")
 			return
 		}
 
 		if err := validarPassword(password); err != nil {
-			views.AlertError(err.Error()).Render(r.Context(), w)
+			renderAuthError(w, r, http.StatusBadRequest, err.Error())
 			return
 		}
 
 		hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 		if err != nil {
-			views.AlertError("Ocurrió un error interno. Intenta más tarde.").Render(r.Context(), w)
+			slog.Error("error generando hash de contraseña", "err", err)
+			renderAuthError(w, r, http.StatusInternalServerError, "Ocurrió un error interno. Intenta más tarde.")
 			return
 		}
 
 		verifyToken, err := generateVerificationToken()
 		if err != nil {
-			views.AlertError("Ocurrió un error interno. Intenta más tarde.").Render(r.Context(), w)
+			slog.Error("error generando token de verificación", "err", err)
+			renderAuthError(w, r, http.StatusInternalServerError, "Ocurrió un error interno. Intenta más tarde.")
 			return
 		}
 		verifyExp := time.Now().Add(24 * time.Hour)
@@ -324,10 +351,11 @@ func ProcessSignupHandler(queries *sqlc.Queries, isProd bool) http.HandlerFunc {
 		if err != nil {
 			var pqErr *pq.Error
 			if errors.As(err, &pqErr) && pqErr.Code == "23505" {
-				views.AlertError("Ya existe una cuenta con ese email.").Render(r.Context(), w)
+				renderAuthError(w, r, http.StatusConflict, "Ya existe una cuenta con ese email.")
 				return
 			}
-			views.AlertError("Ocurrió un error interno. Intenta más tarde.").Render(r.Context(), w)
+			slog.Error("error creando usuario", "err", err)
+			renderAuthError(w, r, http.StatusInternalServerError, "Ocurrió un error interno. Intenta más tarde.")
 			return
 		}
 
@@ -336,7 +364,8 @@ func ProcessSignupHandler(queries *sqlc.Queries, isProd bool) http.HandlerFunc {
 		slog.Info("usuario registrado", "user_id", user.ID)
 
 		if err := auth.CrearSesion(r.Context(), w, queries, user.ID, isProd); err != nil {
-			views.AlertError("Cuenta creada, pero no se pudo iniciar sesión. Probá loguearte.").Render(r.Context(), w)
+			slog.Error("error creando sesión tras registro", "user_id", user.ID, "err", err)
+			renderAuthError(w, r, http.StatusInternalServerError, "Cuenta creada, pero no se pudo iniciar sesión. Probá loguearte.")
 			return
 		}
 

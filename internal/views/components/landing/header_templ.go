@@ -52,12 +52,12 @@ func SiteHeader(estaLogueado bool) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if !estaLogueado {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<button type=\"button\" data-open-auth=\"login\" class=\"hidden rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 md:inline-flex\">Iniciar sesión</button> <button type=\"button\" data-open-auth=\"registro\" class=\"hidden rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 md:inline-flex\">Registrarse</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<button type=\"button\" data-open-auth=\"login\" class=\"hidden rounded-full border border-border bg-card px-5 py-2 text-sm font-semibold text-foreground transition-opacity hover:opacity-90 md:inline-flex\">Iniciar sesión</button> <button type=\"button\" data-open-auth=\"registro\" class=\"hidden rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 md:inline-flex\">Registrarse</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<a href=\"/dashboard\" class=\"hidden rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 md:inline-flex\">Ir a dashboard</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<a href=\"/dashboard\" class=\"hidden rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 md:inline-flex\">Ir a dashboard</a> <button type=\"button\" hx-post=\"/auth/logout\" class=\"hidden rounded-full border border-border bg-card px-5 py-2 text-sm font-semibold text-foreground transition-opacity hover:opacity-90 md:inline-flex\">Cerrar sesión</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -83,12 +83,12 @@ func SiteHeader(estaLogueado bool) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if !estaLogueado {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<a href=\"/login\" class=\"w-full rounded-full bg-primary px-5 py-2.5 text-center text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90\">Iniciar sesión</a> <a href=\"/login?modo=registro\" class=\"w-full rounded-full bg-primary px-5 py-2.5 text-center text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90\">Registrarse</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<button type=\"button\" data-open-auth=\"login\" class=\"w-full rounded-full border border-border bg-card px-5 py-2.5 text-center text-sm font-semibold text-foreground transition-opacity hover:opacity-90\">Iniciar sesión</button> <button type=\"button\" data-open-auth=\"registro\" class=\"w-full rounded-full bg-primary px-5 py-2.5 text-center text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90\">Registrarse</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<a href=\"/dashboard\" class=\"w-full rounded-full bg-primary px-5 py-2.5 text-center text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90\">Ir a dashboard</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<a href=\"/dashboard\" class=\"w-full rounded-full bg-primary px-5 py-2.5 text-center text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90\">Ir a dashboard</a> <button type=\"button\" hx-post=\"/auth/logout\" class=\"w-full rounded-full border border-border bg-card px-5 py-2.5 text-center text-sm font-semibold text-foreground transition-opacity hover:opacity-90\">Cerrar sesión</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

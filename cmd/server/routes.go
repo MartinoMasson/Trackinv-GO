@@ -33,7 +33,7 @@ func newRouter(db *sql.DB, queries *sqlc.Queries, cfg config.Config) http.Handle
 	// Landing pública
 	mux.HandleFunc(
 		"GET /{$}",
-		handlers.HomeHandler(cfg.GoogleClientID),
+		handlers.HomeHandler(queries, cfg.GoogleClientID),
 	)
 	mux.HandleFunc("GET /about", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, "about.html")
