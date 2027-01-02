@@ -1,0 +1,227 @@
+package realizados
+
+import (
+	"strconv"
+
+	"trackinv.com/internal/views/components/app"
+)
+
+func gainClass(pos, neg bool) string {
+	if pos {
+		return "text-gain"
+	}
+	if neg {
+		return "text-destructive"
+	}
+	return "text-muted-foreground"
+}
+
+templ RealizadosPage(data PageData) {
+	@app.Layout("realizados", "Realizados", data.UserName, data.UserEmail) {
+		<div class="space-y-6">
+			@RealizadosKPIs(data, false)
+
+			<section class="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+				<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+					<div class="flex items-center gap-2.5">
+						<h1 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+							OPERACIONES REALIZADAS
+						</h1>
+						<span id="realizados-count" class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+							({ strconv.Itoa(data.TotalCount) })
+						</span>
+						<span id="realizados-loading" class="htmx-indicator inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+							<span class="size-3 animate-spin rounded-full border-2 border-muted-foreground/40 border-t-primary"></span>
+							Filtrando...
+						</span>
+					</div>
+
+					<form
+						action="/realizados"
+						method="GET"
+						hx-get="/realizados"
+						hx-target="#realizados-tabla"
+						hx-swap="outerHTML"
+						hx-push-url="true"
+						hx-indicator="#realizados-loading"
+						hx-trigger="submit, change from:input[type='date'], input changed delay:300ms from:input[type='text']"
+						class="flex flex-wrap items-center gap-2"
+					>
+						<input
+							name="ticker"
+							type="text"
+							value={ data.Ticker }
+							placeholder="Filtrar ticker..."
+							class="h-9 w-36 rounded-xl border border-border bg-background px-3 text-sm uppercase text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none"
+						/>
+						<input
+							name="fecha_desde"
+							type="date"
+							value={ data.FechaDesde }
+							aria-label="Desde"
+							class="h-9 rounded-xl border border-border bg-background px-2.5 text-sm text-foreground focus:border-primary focus:outline-none"
+						/>
+						<input
+							name="fecha_hasta"
+							type="date"
+							value={ data.FechaHasta }
+							aria-label="Hasta"
+							class="h-9 rounded-xl border border-border bg-background px-2.5 text-sm text-foreground focus:border-primary focus:outline-none"
+						/>
+						<a
+							href="/realizados"
+							class="inline-flex h-9 items-center rounded-xl border border-border bg-background px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+						>
+							Limpiar
+						</a>
+					</form>
+				</div>
+
+				@RealizadosTablePartial(data, false)
+			</section>
+		</div>
+	}
+}
+
+templ RealizadosKPIs(data PageData, oob bool) {
+	<section
+		id="realizados-kpis"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+	>
+		<article class="rounded-2xl border border-border bg-card p-5 shadow-sm">
+			<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">UTILIDAD REALIZADA USD</p>
+			<p class={ "mt-3 font-display text-xl font-bold tabular-nums " + func() string {
+				if data.TotalUtilUSDPos {
+					return "text-gain"
+				}
+				return "text-destructive"
+			}() }>{ data.TotalUtilUSD }</p>
+		</article>
+		<article class="rounded-2xl border border-border bg-card p-5 shadow-sm">
+			<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">UTILIDAD REALIZADA ARS</p>
+			<p class={ "mt-3 font-display text-xl font-bold tabular-nums " + func() string {
+				if data.TotalUtilARSPos {
+					return "text-gain"
+				}
+				return "text-destructive"
+			}() }>{ data.TotalUtilARS }</p>
+		</article>
+		<article class="rounded-2xl border border-border bg-card p-5 shadow-sm">
+			<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">VENTAS GANADORAS</p>
+			<p class="mt-3 font-display text-xl font-bold tabular-nums text-foreground">{ data.GanadorasFmt }</p>
+		</article>
+		<article class="rounded-2xl border border-border bg-card p-5 shadow-sm">
+			<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">RENDIMIENTO PROM. USD</p>
+			<p class={ "mt-3 font-display text-xl font-bold tabular-nums " + gainClass(data.RendPromedioPos, data.RendPromedioNeg) }>
+				{ data.RendPromedioFmt }
+			</p>
+		</article>
+	</section>
+}
+
+templ RealizadosTablePartial(data PageData, oob bool) {
+	if oob {
+		@RealizadosKPIs(data, true)
+		<span id="realizados-count" hx-swap-oob="true" class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+			({ strconv.Itoa(data.TotalCount) })
+		</span>
+	}
+
+	<div id="realizados-tabla">
+		if len(data.Items) == 0 {
+			<div class="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 text-center">
+				<p class="text-sm font-medium text-foreground">Todavía no registraste ventas realizadas</p>
+				<p class="mt-1 text-xs text-muted-foreground">
+					Cuando cargues una operación de tipo Venta, vas a ver aquí el costo, la utilidad y el rendimiento obtenido.
+				</p>
+			</div>
+		} else {
+			<div class="overflow-x-auto">
+				<table class="w-full min-w-[1060px] border-collapse text-left text-sm">
+					<thead>
+						<tr class="border-b border-border text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+							<th class="py-3 pr-3">Fecha</th>
+							<th class="px-3 py-3">Ticker</th>
+							<th class="px-3 py-3 text-right">Cant.</th>
+							<th class="px-3 py-3 text-right">Costo $</th>
+							<th class="px-3 py-3 text-right">Costo USD</th>
+							<th class="px-3 py-3 text-right">Precio venta</th>
+							<th class="px-3 py-3 text-right">Precio venta USD</th>
+							<th class="px-3 py-3 text-right">Utilidad $</th>
+							<th class="px-3 py-3 text-right">Utilidad USD</th>
+							<th class="px-3 py-3 text-right">Rend. USD</th>
+							<th class="px-3 py-3 text-right">Rend. $</th>
+							<th class="py-3 pl-3 text-right">Días</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-border/70">
+						for _, r := range data.Items {
+							<tr class="transition-colors hover:bg-secondary/40">
+								<td class="whitespace-nowrap py-3.5 pr-3 tabular-nums text-muted-foreground">{ r.FechaFmt }</td>
+								<td class="whitespace-nowrap px-3 py-3.5">
+									<div class="font-semibold text-foreground">{ r.Ticker }</div>
+									<div class="text-xs text-muted-foreground">{ r.Instrumento }</div>
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-foreground">{ r.CantidadFmt }</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-muted-foreground">{ r.CostoARSFmt }</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-muted-foreground">{ r.CostoUSDFmt }</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-foreground">{ r.PrecioVentaARSFmt }</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-muted-foreground">{ r.PrecioVentaUSDFmt }</td>
+								<td class={ "whitespace-nowrap px-3 py-3.5 text-right font-medium tabular-nums " + func() string {
+									if r.UtilidadARSPos {
+										return "text-gain"
+									}
+									return "text-destructive"
+								}() }>{ r.UtilidadARSFmt }</td>
+								<td class={ "whitespace-nowrap px-3 py-3.5 text-right font-medium tabular-nums " + func() string {
+									if r.UtilidadUSDPos {
+										return "text-gain"
+									}
+									return "text-destructive"
+								}() }>{ r.UtilidadUSDFmt }</td>
+								<td class={ "whitespace-nowrap px-3 py-3.5 text-right font-medium tabular-nums " + gainClass(r.RendUSDPos, r.RendUSDNeg) }>
+									{ r.RendUSDFmt }
+								</td>
+								<td class={ "whitespace-nowrap px-3 py-3.5 text-right font-medium tabular-nums " + gainClass(r.RendARSPos, r.RendARSNeg) }>
+									{ r.RendARSFmt }
+								</td>
+								<td class="whitespace-nowrap py-3.5 pl-3 text-right text-xs text-muted-foreground">{ r.DiasFmt }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+
+			if data.TotalPages > 1 {
+				<div class="mt-4 flex items-center justify-between border-t border-border/70 pt-4 text-xs text-muted-foreground">
+					<span>Página { strconv.Itoa(data.Page) } de { strconv.Itoa(data.TotalPages) }</span>
+					<div class="flex items-center gap-1.5">
+						if data.Page > 1 {
+							<a
+								href={ templ.SafeURL(data.QueryURL(data.Page - 1)) }
+								hx-get={ data.QueryURL(data.Page - 1) }
+								hx-target="#realizados-tabla"
+								hx-swap="outerHTML"
+								hx-push-url="true"
+								class="rounded-lg border border-border bg-background px-3 py-1.5 font-medium text-foreground hover:bg-secondary"
+							>Anterior</a>
+						}
+						if data.Page < data.TotalPages {
+							<a
+								href={ templ.SafeURL(data.QueryURL(data.Page + 1)) }
+								hx-get={ data.QueryURL(data.Page + 1) }
+								hx-target="#realizados-tabla"
+								hx-swap="outerHTML"
+								hx-push-url="true"
+								class="rounded-lg border border-border bg-background px-3 py-1.5 font-medium text-foreground hover:bg-secondary"
+							>Siguiente</a>
+						}
+					</div>
+				</div>
+			}
+		}
+	</div>
+}

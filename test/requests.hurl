@@ -58,7 +58,7 @@ password: Trackinv123!
 confirm_password: Trackinv123!
 HTTP 200
 [Asserts]
-header "HX-Redirect" == "/"
+header "HX-Redirect" == "/dashboard"
 
 # 07. Registro duplicado
 POST {{host}}/auth/signup
@@ -112,7 +112,7 @@ email: {{email}}
 password: Trackinv123!
 HTTP 200
 [Asserts]
-header "HX-Redirect" == "/"
+header "HX-Redirect" == "/dashboard"
 
 # 13. Cerrar sesion autenticada
 POST {{host}}/auth/logout

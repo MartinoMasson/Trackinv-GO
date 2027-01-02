@@ -1,0 +1,265 @@
+package rentafija
+
+import (
+	"fmt"
+	"strconv"
+
+	"trackinv.com/internal/views/components/app"
+)
+
+func rfPillCls(active bool) string {
+	if active {
+		return "rounded-full bg-accent-gradient px-3.5 py-1 text-xs font-semibold text-white shadow-xs"
+	}
+	return "rounded-full px-3.5 py-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+}
+
+templ RentaFijaPage(data PageData) {
+	@app.Layout("renta-fija", "Renta Fija", data.UserName, data.UserEmail) {
+		<div class="space-y-6">
+			if data.FlashError != "" {
+				<div class="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive" role="alert">
+					{ data.FlashError }
+				</div>
+			}
+			if data.FlashSuccess != "" {
+				<div class="rounded-xl border border-gain/30 bg-gain/10 px-4 py-2.5 text-sm text-gain" role="status">
+					{ data.FlashSuccess }
+				</div>
+			}
+
+			<!-- KPIs superiores -->
+			<section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+				<article class="rounded-2xl border border-border bg-card p-5 shadow-sm">
+					<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">TENENCIA (USD)</p>
+					<p class="mt-3 font-display text-xl font-bold tabular-nums text-foreground">{ data.CapitalUSDFmt }</p>
+				</article>
+				<article class="rounded-2xl border border-border bg-card p-5 shadow-sm">
+					<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">TIR (USD)</p>
+					<p class={ "mt-3 font-display text-xl font-bold tabular-nums " + func() string {
+						if data.TirUSDPos {
+							return "text-gain"
+						}
+						return "text-destructive"
+					}() }>{ data.TirUSDFmt }</p>
+				</article>
+				<article class="rounded-2xl border border-border bg-card p-5 shadow-sm">
+					<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">PRÓXIMO PAGO</p>
+					<p class="mt-3 font-display text-lg font-bold tabular-nums text-foreground">{ data.ProximoFechaFmt }</p>
+					<p class="mt-0.5 truncate text-xs text-muted-foreground">{ data.ProximoDetalle }</p>
+				</article>
+				<article class="rounded-2xl border border-border bg-card p-5 shadow-sm">
+					<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">TENENCIA (ARS)</p>
+					<p class="mt-3 font-display text-xl font-bold tabular-nums text-foreground">{ data.CapitalARSFmt }</p>
+				</article>
+				<article class="rounded-2xl border border-border bg-card p-5 shadow-sm">
+					<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">TIR (ARS)</p>
+					<p class={ "mt-3 font-display text-xl font-bold tabular-nums " + func() string {
+						if data.TirARSPos {
+							return "text-gain"
+						}
+						return "text-destructive"
+					}() }>{ data.TirARSFmt }</p>
+				</article>
+			</section>
+
+			<!-- Panel de edición de cronograma de flujo -->
+			if data.EditTicker != "" {
+				<section class="rounded-2xl border border-primary/40 bg-card p-5 shadow-sm sm:p-6">
+					<div class="mb-4 flex items-center justify-between">
+						<h2 class="text-xs font-semibold uppercase tracking-wider text-foreground">
+							CRONOGRAMA DE PAGOS — { data.EditTicker }
+						</h2>
+						<a href="/renta" class="text-xs font-medium text-muted-foreground hover:text-foreground">Cerrar</a>
+					</div>
+
+					<form action={ templ.SafeURL("/renta/" + data.EditTicker + "/pagos") } method="POST" class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+						<div>
+							<label class="mb-1 block text-xs font-medium text-muted-foreground">Fecha de pago</label>
+							<input name="fecha" type="date" required value={ data.TodayISO } class="h-9 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground"/>
+						</div>
+						<div>
+							<label class="mb-1 block text-xs font-medium text-muted-foreground">Renta (cupón)</label>
+							<input name="renta" type="number" step="any" min="0" required placeholder="0,00" class="h-9 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground"/>
+						</div>
+						<div>
+							<label class="mb-1 block text-xs font-medium text-muted-foreground">Amortización</label>
+							<input name="amortizacion" type="number" step="any" min="0" value="0" placeholder="0,00" class="h-9 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground"/>
+						</div>
+						<div>
+							<label class="mb-1 block text-xs font-medium text-muted-foreground">Moneda</label>
+							<select name="moneda" class="h-9 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground">
+								<option value="USD">USD</option>
+								<option value="ARS">ARS</option>
+							</select>
+						</div>
+						<div class="flex items-end">
+							<button type="submit" class="inline-flex h-9 w-full cursor-pointer items-center justify-center rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-90">
+								+ Agregar pago
+							</button>
+						</div>
+					</form>
+
+					if len(data.EditTickerPagos) > 0 {
+						<div class="overflow-x-auto">
+							<table class="w-full border-collapse text-left text-xs">
+								<thead>
+									<tr class="border-b border-border uppercase text-muted-foreground">
+										<th class="py-2 pr-3">Fecha</th>
+										<th class="px-2 py-2 text-right">Renta</th>
+										<th class="px-2 py-2 text-right">Amortización</th>
+										<th class="px-2 py-2 text-right">Total</th>
+										<th class="px-2 py-2">Estado</th>
+										<th class="py-2 pl-2 text-right"></th>
+									</tr>
+								</thead>
+								<tbody class="divide-y divide-border/70">
+									for _, p := range data.EditTickerPagos {
+										<tr>
+											<td class="py-2.5 pr-3 tabular-nums text-foreground">{ p.FechaFmt }</td>
+											<td class="px-2 py-2.5 text-right tabular-nums text-muted-foreground">{ p.RentaFmt }</td>
+											<td class="px-2 py-2.5 text-right tabular-nums text-muted-foreground">{ p.AmortizacionFmt }</td>
+											<td class="px-2 py-2.5 text-right font-semibold tabular-nums text-foreground">{ p.TotalFmt }</td>
+											<td class="px-2 py-2.5">
+												if p.Pagado {
+													<span class="text-gain">Pagado</span>
+												} else {
+													<span class="text-muted-foreground">Pendiente</span>
+												}
+											</td>
+											<td class="py-2.5 pl-2 text-right">
+												<form action={ templ.SafeURL(fmt.Sprintf("/renta/pagos/%d/eliminar?ticker=%s", p.ID, data.EditTicker)) } method="POST">
+													<button type="submit" class="cursor-pointer text-destructive hover:underline">Eliminar</button>
+												</form>
+											</td>
+										</tr>
+									}
+								</tbody>
+							</table>
+						</div>
+					}
+				</section>
+			}
+
+			<!-- Tabla Bonos / ONs -->
+			<section class="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+				<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+					<h1 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+						BONOS / OBLIGACIONES NEGOCIABLES
+					</h1>
+
+					<div class="inline-flex items-center rounded-full border border-border bg-secondary/70 p-0.5">
+						<a href="/renta?moneda=ALL" class={ rfPillCls(data.MonedaFilter == "ALL") }>Todos</a>
+						<a href="/renta?moneda=USD" class={ rfPillCls(data.MonedaFilter == "USD") }>USD</a>
+						<a href="/renta?moneda=ARS" class={ rfPillCls(data.MonedaFilter == "ARS") }>ARS</a>
+					</div>
+				</div>
+
+				if len(data.Bonos) == 0 {
+					<div class="rounded-xl border border-dashed border-border py-12 text-center">
+						<p class="text-sm font-medium text-foreground">No hay bonos u obligaciones negociables activas.</p>
+						<p class="mt-1 text-xs text-muted-foreground">Cargá operaciones con instrumento Renta Fija en la pestaña Operaciones.</p>
+					</div>
+				} else {
+					<div class="overflow-x-auto">
+						<table class="w-full min-w-[1080px] border-collapse text-left text-sm">
+							<thead>
+								<tr class="border-b border-border text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+									<th class="py-3 pr-3">Activo</th>
+									<th class="px-3 py-3">Vencimiento</th>
+									<th class="px-3 py-3 text-right">Cantidad VN</th>
+									<th class="px-3 py-3 text-right">Precio (x100)</th>
+									<th class="px-3 py-3 text-right">Costo Total</th>
+									<th class="px-3 py-3 text-right">Capital</th>
+									<th class="px-3 py-3 text-right">Cupones Pagados</th>
+									<th class="px-3 py-3 text-right">Cupones Pend.</th>
+									<th class="px-3 py-3">Meses Pago</th>
+									<th class="px-3 py-3">Moneda</th>
+									<th class="px-3 py-3 text-right">% Cartera</th>
+									<th class="px-3 py-3 text-right">TIR</th>
+									<th class="py-3 pl-3 text-right">Flujo</th>
+								</tr>
+							</thead>
+							<tbody class="divide-y divide-border/70">
+								for _, b := range data.Bonos {
+									<tr class="hover:bg-secondary/40">
+										<td class="whitespace-nowrap py-3.5 pr-3 font-semibold text-foreground">{ b.Ticker }</td>
+										<td class="whitespace-nowrap px-3 py-3.5 tabular-nums text-muted-foreground">{ b.VencimientoFmt }</td>
+										<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-foreground">{ b.CantidadVNFmt }</td>
+										<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-foreground">{ b.PrecioFmt }</td>
+										<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-muted-foreground">{ b.CostoTotalFmt }</td>
+										<td class="whitespace-nowrap px-3 py-3.5 text-right font-medium tabular-nums text-foreground">{ b.CapitalFmt }</td>
+										<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-muted-foreground">
+											{ b.CuponesPagadosFmt }
+											if b.CuponesPagadosCnt > 0 {
+												<span class="ml-1 text-[10px]">({ strconv.Itoa(b.CuponesPagadosCnt) })</span>
+											}
+										</td>
+										<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-muted-foreground">
+											{ b.CuponesPendFmt }
+											if b.CuponesPendCnt > 0 {
+												<span class="ml-1 text-[10px]">({ strconv.Itoa(b.CuponesPendCnt) })</span>
+											}
+										</td>
+										<td class="whitespace-nowrap px-3 py-3.5 text-xs text-muted-foreground">{ b.MesesPago }</td>
+										<td class="whitespace-nowrap px-3 py-3.5 text-xs text-muted-foreground">{ b.MonedaPago }</td>
+										<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-muted-foreground">{ b.PctCarteraFmt }</td>
+										<td class={ "whitespace-nowrap px-3 py-3.5 text-right font-medium tabular-nums " + func() string {
+											if b.TIRPos {
+												return "text-gain"
+											}
+											if b.TIRNeg {
+												return "text-destructive"
+											}
+											return "text-muted-foreground"
+										}() }>{ b.TIRFmt }</td>
+										<td class="whitespace-nowrap py-3.5 pl-3 text-right">
+											<a
+												href={ templ.SafeURL("/renta?edit=" + b.Ticker + "&moneda=" + data.MonedaFilter) }
+												class="inline-flex items-center rounded-full border border-border px-3 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-secondary"
+											>
+												if b.TieneCronograma {
+													Editar
+												} else {
+													Cargar
+												}
+											</a>
+										</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				}
+			</section>
+
+			<!-- Flujo proyectado mensual -->
+			<section class="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+				<h2 class="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+					FLUJO DE FONDOS PROYECTADO
+				</h2>
+
+				if len(data.MonthlyBars) == 0 {
+					<div class="rounded-xl border border-dashed border-border py-10 text-center text-xs text-muted-foreground">
+						Cargá el cronograma de pagos de tus bonos para visualizar el flujo mensual proyectado.
+					</div>
+				} else {
+					<div class="grid h-48 grid-cols-4 items-end gap-3 border-b border-border pb-3 sm:grid-cols-6 lg:grid-cols-12">
+						for _, bar := range data.MonthlyBars {
+							<div class="flex h-full flex-col items-center justify-end gap-1.5">
+								<span class="text-[10px] font-medium tabular-nums text-muted-foreground">{ bar.TotalLabel }</span>
+								<div class="flex w-full max-w-[36px] flex-1 items-end">
+									<div
+										class="w-full rounded-t-lg bg-primary/85 transition-all"
+										style={ fmt.Sprintf("height: %d%%;", bar.HeightPct) }
+									></div>
+								</div>
+								<span class="text-[11px] font-medium text-muted-foreground">{ bar.MesLabel }</span>
+							</div>
+						}
+					</div>
+				}
+			</section>
+		</div>
+	}
+}

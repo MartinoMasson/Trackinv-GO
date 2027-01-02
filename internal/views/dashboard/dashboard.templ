@@ -1,0 +1,483 @@
+package dashboard
+
+import (
+	"fmt"
+	"strconv"
+
+	"trackinv.com/internal/views/components/app"
+)
+
+func dashPillCls(active bool) string {
+	if active {
+		return "rounded-full bg-accent-gradient px-3 py-1 text-xs font-semibold text-white shadow-xs"
+	}
+	return "rounded-full px-3 py-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+}
+
+templ DashboardPage(data PageData) {
+	@app.Layout("dashboard", "Dashboard", data.UserName, data.UserEmail) {
+		<div class="space-y-6">
+			if data.FlashError != "" {
+				<div class="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive" role="alert">
+					{ data.FlashError }
+				</div>
+			}
+			if data.FlashSuccess != "" {
+				<div class="rounded-xl border border-gain/30 bg-gain/10 px-4 py-2.5 text-sm text-gain" role="status">
+					{ data.FlashSuccess }
+				</div>
+			}
+
+			<!-- 4 tarjetas superiores -->
+			<section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+				<!-- Capital total -->
+				<article class="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-sm">
+					<div class="flex items-center justify-between gap-2">
+						<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+							CAPITAL TOTAL ({ data.Currency })
+						</p>
+						@CurrencyToggle(data, false)
+					</div>
+					<div class="mt-3">
+						<p class="text-2xl font-bold tracking-tight tabular-nums text-foreground">
+							{ data.CapitalFmt }
+						</p>
+						if data.HasVarMensual {
+							<p class={ "mt-1 text-xs font-semibold tabular-nums " + func() string {
+								if data.VarMensualPos {
+									return "text-gain"
+								}
+								if data.VarMensualNeg {
+									return "text-destructive"
+								}
+								return "text-muted-foreground"
+							}() }>
+								{ data.VarMensualFmt } vs mes anterior
+							</p>
+						}
+					</div>
+				</article>
+
+				<!-- TEA / TNA -->
+				<article class="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-sm">
+					<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+						RENDIMIENTO ANUALIZADO (TEA)
+					</p>
+					<div class="mt-3">
+						<p class={ "text-2xl font-display font-bold tracking-tight tabular-nums " + func() string {
+							if data.TEAPos {
+								return "text-gain"
+							}
+							return "text-destructive"
+						}() }>
+							{ data.TEAFmt }
+						</p>
+						<p class="mt-1 text-xs text-muted-foreground tabular-nums">
+							TNA estimada: <span class="font-medium text-foreground">{ data.TNAFmt }</span>
+						</p>
+					</div>
+				</article>
+
+				<!-- Rendimiento bruto -->
+				<article class="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-sm">
+					<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+						RENDIMIENTO BRUTO ({ data.Currency })
+					</p>
+					<div class="mt-3">
+						<p class={ "text-2xl font-display font-bold tracking-tight tabular-nums " + func() string {
+							if data.RendBrutoPos {
+								return "text-gain"
+							}
+							return "text-destructive"
+						}() }>
+							{ data.RendBrutoFmt }
+						</p>
+						<p class="mt-1 text-xs text-muted-foreground">
+							Capital actual menos depósitos netos
+						</p>
+					</div>
+				</article>
+
+				<!-- Liquidez disponible + editor inline -->
+				<article class="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-sm">
+					<div class="flex items-center justify-between">
+						<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+							LIQUIDEZ DISPONIBLE
+						</p>
+						<button
+							type="button"
+							onclick="document.getElementById('liquidez-form').classList.toggle('hidden')"
+							class="cursor-pointer text-xs font-semibold text-primary hover:underline"
+						>
+							Editar
+						</button>
+					</div>
+					<div class="mt-3 space-y-1 font-mono">
+						<p class="text-base font-bold tabular-nums text-foreground">{ data.LiquidezUSDFmt }</p>
+						<p class="text-sm font-medium tabular-nums text-muted-foreground">{ data.LiquidezARSFmt }</p>
+					</div>
+
+					<form id="liquidez-form" action="/dashboard/liquidez" method="POST" class="mt-3 hidden space-y-2 border-t border-border/70 pt-3">
+						<input type="hidden" name="currency" value={ data.Currency }/>
+						<input type="hidden" name="dolar" value={ data.USDRateCode }/>
+						<div class="grid grid-cols-2 gap-2">
+							<div>
+								<label class="mb-0.5 block text-[10px] font-medium text-muted-foreground">USD</label>
+								<input name="liquidez_usd" type="number" step="any" min="0" value={ data.LiquidezUSDRaw } class="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground"/>
+							</div>
+							<div>
+								<label class="mb-0.5 block text-[10px] font-medium text-muted-foreground">ARS</label>
+								<input name="liquidez_ars" type="number" step="any" min="0" value={ data.LiquidezARSRaw } class="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground"/>
+							</div>
+						</div>
+						<button type="submit" class="w-full cursor-pointer rounded-lg bg-primary py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90">
+							Guardar liquidez
+						</button>
+					</form>
+				</article>
+			</section>
+
+			<!-- Cotizaciones del dólar (selector de dólar referencia) -->
+			if len(data.DollarQuotes) > 0 {
+				@DollarQuotesSection(data, false)
+			}
+
+			<!-- Distribución de cartera (Donut SVG + Tabla con Total) -->
+			<section class="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+				<h2 class="mb-5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+					DISTRIBUCIÓN DE CARTERA
+				</h2>
+
+				if len(data.Categories) == 0 {
+					<div class="rounded-xl border border-dashed border-border py-12 text-center">
+						<p class="text-sm font-medium text-foreground">Tu cartera todavía está vacía</p>
+						<p class="mt-1 text-xs text-muted-foreground">Cargá operaciones, stablecoins o liquidez para visualizar la composición.</p>
+						<a href="/operaciones" class="mt-4 inline-flex items-center rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90">
+							Ir a Operaciones
+						</a>
+					</div>
+				} else {
+					<div class="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+						<!-- Donut SVG -->
+						<div class="flex justify-center lg:col-span-4">
+							<div class="relative size-48">
+								<svg viewBox="0 0 180 180" class="size-full -rotate-90" aria-label="Gráfico de distribución de cartera">
+									<circle cx="90" cy="90" r="64" fill="none" stroke="currentColor" stroke-width="24" class="text-secondary"></circle>
+									for _, seg := range data.Categories {
+										<circle
+											cx="90"
+											cy="90"
+											r="64"
+											fill="none"
+											stroke={ seg.Color }
+											stroke-width="24"
+											stroke-dasharray={ seg.DashArray }
+											stroke-dashoffset={ seg.DashOffset }
+										></circle>
+									}
+								</svg>
+								<div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+									<span class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Capital total</span>
+									<span class="mt-0.5 font-display text-sm font-bold tabular-nums text-foreground">{ data.CapitalFmt }</span>
+								</div>
+							</div>
+						</div>
+
+						<!-- Detalle de categorías -->
+						<div class="overflow-x-auto lg:col-span-8">
+							<table class="w-full border-collapse text-left text-sm">
+								<thead>
+									<tr class="border-b border-border text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+										<th class="py-2.5 pr-4">Categoría</th>
+										<th class="px-3 py-2.5 text-right">Tenencia</th>
+										<th class="px-3 py-2.5 text-right">Participación</th>
+										<th class="py-2.5 pl-3 text-right">Rendimiento</th>
+									</tr>
+								</thead>
+								<tbody class="divide-y divide-border/70">
+									for _, seg := range data.Categories {
+										<tr class="hover:bg-secondary/40">
+											<td class="py-3 pr-4">
+												<div class="flex items-center gap-2.5">
+													<span class="size-2.5 shrink-0 rounded-full" style={ "background-color: " + seg.Color + ";" }></span>
+													<span class="font-medium text-foreground">{ seg.Name }</span>
+												</div>
+											</td>
+											<td class="whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums text-foreground">{ seg.AmountFmt }</td>
+											<td class="whitespace-nowrap px-3 py-3 text-right tabular-nums text-muted-foreground">{ seg.PercentFmt }</td>
+											<td class="whitespace-nowrap py-3 pl-3 text-right tabular-nums">
+												if seg.HasYield {
+													<span class={ "font-medium " + func() string {
+														if seg.YieldPos {
+															return "text-gain"
+														}
+														if seg.YieldNeg {
+															return "text-destructive"
+														}
+														return "text-muted-foreground"
+													}() }>{ seg.YieldFmt }</span>
+												} else {
+													<span class="text-muted-foreground">—</span>
+												}
+											</td>
+										</tr>
+									}
+								</tbody>
+								<tfoot>
+									<tr class="border-t-2 border-border font-semibold">
+										<td class="py-3 pr-4 text-foreground">TOTAL</td>
+										<td class="px-3 py-3 text-right tabular-nums text-foreground">{ data.CapitalFmt }</td>
+										<td class="px-3 py-3 text-right tabular-nums text-foreground">100,0%</td>
+										<td class="py-3 pl-3 text-right text-muted-foreground">—</td>
+									</tr>
+								</tfoot>
+							</table>
+						</div>
+					</div>
+				}
+			</section>
+
+			<!-- Fila inferior: Evolución + Resumen de Depósitos -->
+			<section class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+				<!-- Evolución de cartera -->
+				@EvolucionCardPartial(data, false)
+
+				<!-- Resumen de depósitos y actividad -->
+				<article class="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6 lg:col-span-4">
+					<div>
+						<div class="mb-4 flex items-center justify-between">
+							<h2 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+								RESUMEN DE DEPÓSITOS
+							</h2>
+							<a href="/depositos" class="text-xs font-semibold text-primary hover:underline">Ver todos</a>
+						</div>
+
+						<dl class="space-y-3.5 text-sm">
+							<div class="flex items-center justify-between border-b border-border/60 pb-2.5">
+								<dt class="text-muted-foreground">Depositado neto ({ data.Currency })</dt>
+								<dd class="font-mono font-semibold tabular-nums text-foreground">{ data.TotalDepositadoFmt }</dd>
+							</div>
+							<div class="flex items-center justify-between border-b border-border/60 pb-2.5">
+								<dt class="text-muted-foreground">Promedio mensual histórico</dt>
+								<dd class="font-mono font-medium tabular-nums text-foreground">{ data.PromHistFmt }</dd>
+							</div>
+							<div class="flex items-center justify-between border-b border-border/60 pb-2.5">
+								<dt class="text-muted-foreground">Promedio este año</dt>
+								<dd class="font-mono font-medium tabular-nums text-foreground">{ data.PromAnioFmt }</dd>
+							</div>
+							<div class="flex items-center justify-between border-b border-border/60 pb-2.5">
+								<dt class="text-muted-foreground">Dólar referencia ({ data.USDRateLabel })</dt>
+								<dd class="font-mono font-medium tabular-nums text-foreground">{ data.USDRateFmt }</dd>
+							</div>
+							<div class="flex items-center justify-between">
+								<dt class="text-muted-foreground">Actividad registrada</dt>
+								<dd class="text-xs font-medium text-muted-foreground">
+									{ strconv.FormatInt(data.TotalOperaciones, 10) } ops · { strconv.FormatInt(data.TotalDepositosCount, 10) } dep.
+								</dd>
+							</div>
+						</dl>
+					</div>
+
+					<div class="mt-5 grid grid-cols-2 gap-2 pt-3">
+						<a href="/operaciones" class="inline-flex items-center justify-center rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90">
+							+ Operación
+						</a>
+						<a href="/depositos" class="inline-flex items-center justify-center rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground hover:bg-secondary">
+							+ Depósito
+						</a>
+					</div>
+				</article>
+			</section>
+		</div>
+	}
+}
+
+templ CurrencyToggle(data PageData, oob bool) {
+	<div
+		id="dashboard-currency-toggle"
+		if oob {
+			hx-swap-oob="true"
+		}
+		role="group"
+		aria-label="Moneda de visualización"
+		class="inline-flex items-center rounded-full border border-border bg-secondary/70 p-0.5"
+	>
+		<a
+			href={ templ.SafeURL(data.DashboardURL("USD", data.Range, data.USDRateCode)) }
+			class={ dashPillCls(data.Currency == "USD") }
+		>
+			USD
+		</a>
+		<a
+			href={ templ.SafeURL(data.DashboardURL("ARS", data.Range, data.USDRateCode)) }
+			class={ dashPillCls(data.Currency == "ARS") }
+		>
+			ARS
+		</a>
+	</div>
+}
+
+templ DollarQuotesSection(data PageData, oob bool) {
+	<section
+		id="dashboard-dollar-quotes"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6"
+	>
+		<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+			<div class="flex flex-wrap items-baseline gap-2">
+				<h2 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+					COTIZACIONES DEL DÓLAR
+				</h2>
+				<span class="text-xs text-muted-foreground">
+					Seleccioná el dólar de referencia
+				</span>
+			</div>
+
+			<div class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+				if data.DollarRatesLive {
+					<span class="size-2 rounded-full bg-gain" aria-hidden="true"></span>
+					<span>
+						DolarAPI
+						if data.DollarUpdatedFmt != "" {
+							{ " · Act. " + data.DollarUpdatedFmt }
+						}
+					</span>
+				} else {
+					<span class="size-2 rounded-full bg-beige" aria-hidden="true"></span>
+					<span>Referencia offline</span>
+				}
+			</div>
+		</div>
+
+		<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+			for _, dq := range data.DollarQuotes {
+				<a
+					href={ templ.SafeURL(data.DashboardURL(data.Currency, data.Range, dq.Code)) }
+					aria-current={ func() string {
+						if dq.Active {
+							return "true"
+						}
+						return "false"
+					}() }
+					class={ "flex flex-col justify-between rounded-xl border p-3 transition-colors " + func() string {
+						if dq.Active {
+							return "border-primary bg-primary/5 ring-1 ring-primary/20"
+						}
+						return "border-border bg-background/60 hover:border-primary/40 hover:bg-secondary/50"
+					}() }
+				>
+					<div class="flex items-center justify-between gap-2">
+						<span class="text-[11px] font-semibold tracking-wider text-muted-foreground">
+							{ dq.Label }
+						</span>
+						if dq.Active {
+							<span class="rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">
+								Ref.
+							</span>
+						}
+					</div>
+					<p class="mt-2 font-mono text-lg font-bold tracking-tight tabular-nums text-foreground">
+						{ dq.RateFmt }
+					</p>
+					<p class="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
+						C: { dq.CompraFmt } · V: { dq.VentaFmt }
+					</p>
+				</a>
+			}
+		</div>
+	</section>
+}
+
+templ EvolucionCardPartial(data PageData, oobUpdates bool) {
+	if oobUpdates {
+		@CurrencyToggle(data, true)
+		if len(data.DollarQuotes) > 0 {
+			@DollarQuotesSection(data, true)
+		}
+	}
+
+	<article
+		id="dashboard-evolucion"
+		class="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6 lg:col-span-8"
+	>
+		<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+			<div>
+				<div class="flex items-center gap-2.5">
+					<h2 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+						EVOLUCIÓN DE CARTERA ({ data.Currency })
+					</h2>
+					<span
+						id="evolucion-loading"
+						class="htmx-indicator inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+					>
+						<span class="size-3 animate-spin rounded-full border-2 border-muted-foreground/40 border-t-primary"></span>
+						Actualizando...
+					</span>
+				</div>
+				<div class="mt-1 flex items-center gap-4 text-xs text-muted-foreground">
+					<span class="inline-flex items-center gap-1.5">
+						<span class="inline-block h-2 w-4 rounded-full bg-primary"></span> Cartera
+					</span>
+					<span class="inline-flex items-center gap-1.5">
+						<span class="inline-block h-0.5 w-4 border-t-2 border-dashed border-muted-foreground"></span> Depositado acum.
+					</span>
+				</div>
+			</div>
+
+			<div
+				role="group"
+				aria-label="Rango de evolución de cartera"
+				class="inline-flex items-center rounded-full border border-border bg-secondary/70 p-0.5 font-mono"
+			>
+				for _, rng := range []string{"3M", "6M", "1A", "TODO"} {
+					<a
+						href={ templ.SafeURL(data.DashboardURL(data.Currency, rng, data.USDRateCode)) }
+						hx-get={ data.DashboardURL(data.Currency, rng, data.USDRateCode) }
+						hx-target="#dashboard-evolucion"
+						hx-swap="outerHTML"
+						hx-push-url="true"
+						hx-indicator="#evolucion-loading"
+						if data.Range == rng {
+							aria-current="true"
+						}
+						class={ dashPillCls(data.Range == rng) }
+					>
+						{ rng }
+					</a>
+				}
+			</div>
+		</div>
+
+		if !data.HasChart {
+			<div class="flex h-52 flex-col items-center justify-center rounded-xl border border-dashed border-border text-center">
+				<p class="text-sm font-medium text-foreground">Sin histórico de evolución suficiente</p>
+				<p class="mt-1 text-xs text-muted-foreground">A medida que se registren cierres en `evoluciones`, verás la curva comparada contra tus aportes.</p>
+			</div>
+		} else {
+			<div class="space-y-1">
+				<div class="flex justify-between text-[11px] tabular-nums text-muted-foreground">
+					<span>Máx: { data.ChartMaxFmt }</span>
+					<span>Mín: { data.ChartMinFmt }</span>
+				</div>
+				<svg viewBox="0 0 600 215" class="h-56 w-full" aria-label="Evolución de cartera">
+					<defs>
+						<linearGradient id="carteraGrad" x1="0" y1="0" x2="0" y2="1">
+							<stop offset="0%" stop-color="var(--gain)" stop-opacity="0.28"></stop>
+							<stop offset="100%" stop-color="var(--gain)" stop-opacity="0.02"></stop>
+						</linearGradient>
+					</defs>
+					<path d={ data.CarteraAreaPath } fill="url(#carteraGrad)"></path>
+					<path d={ data.DepositadoPath } fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="5 5" class="text-muted-foreground/70"></path>
+					<path d={ data.CarteraPath } fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="text-primary"></path>
+					for _, lbl := range data.ChartLabels {
+						<text x={ fmt.Sprintf("%.1f", lbl.X) } y="210" text-anchor="middle" font-size="10" fill="currentColor" class="text-muted-foreground">
+							{ lbl.Text }
+						</text>
+					}
+				</svg>
+			</div>
+		}
+	</article>
+}

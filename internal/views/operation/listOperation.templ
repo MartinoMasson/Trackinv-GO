@@ -1,0 +1,843 @@
+package operation
+
+import (
+	"fmt"
+	"strconv"
+
+	"trackinv.com/internal/views/components/app"
+)
+
+const inputBaseClass = "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/70 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+const labelBaseClass = "mb-1.5 block text-xs font-medium text-muted-foreground"
+
+templ OperationsPage(data PageData) {
+	@app.Layout("operaciones", "Operaciones", data.UserName, data.UserEmail) {
+		<div class="space-y-6">
+			@CargarOperacionCard(data)
+
+			<section class="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+				<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+					<div class="flex items-center gap-2.5">
+						<h2 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+							HISTORIAL
+						</h2>
+						<span
+							id="operaciones-count"
+							class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+						>
+							{ data.CountLabel() }
+						</span>
+						<span
+							id="filtros-loading"
+							class="htmx-indicator inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+						>
+							<span class="size-3 animate-spin rounded-full border-2 border-muted-foreground/40 border-t-primary"></span>
+							Filtrando...
+						</span>
+					</div>
+
+					<div class="flex items-center gap-2">
+						@FiltrosClearButton(data.Filters, false)
+
+						<button
+							id="filtros-toggle"
+							type="button"
+							aria-expanded={ strconv.FormatBool(data.Filters.HasActiveFilters()) }
+							aria-controls="operaciones-filtros-panel"
+							class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-secondary"
+						>
+							<svg class="size-3.5 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+							</svg>
+							<span>Filtros</span>
+							@FiltrosActiveBadge(data.Filters, false)
+							<svg
+								id="filtros-chevron"
+								class={ "size-3.5 text-muted-foreground transition-transform duration-150 " + func() string {
+									if data.Filters.HasActiveFilters() {
+										return "rotate-180"
+									}
+									return ""
+								}() }
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+							>
+								<path d="m6 9 6 6 6-6"></path>
+							</svg>
+						</button>
+					</div>
+				</div>
+
+				@FiltrosBar(data.Filters)
+
+				@OperationsTablePartial(data, false)
+			</section>
+		</div>
+
+		<script>
+			(() => {
+				const btn = document.getElementById("filtros-toggle");
+				const panel = document.getElementById("operaciones-filtros-panel");
+				const chevron = document.getElementById("filtros-chevron");
+				if (!btn || !panel) return;
+				btn.addEventListener("click", () => {
+					const isHidden = panel.classList.toggle("hidden");
+					btn.setAttribute("aria-expanded", String(!isHidden));
+					if (chevron) chevron.classList.toggle("rotate-180", !isHidden);
+				});
+			})();
+		</script>
+	}
+}
+
+func formAction(f OperationForm) string {
+	if f.IsEdit && f.ID > 0 {
+		return fmt.Sprintf("/operaciones/%d/editar", f.ID)
+	}
+	return "/operaciones"
+}
+
+func tickerInstrumentBadgeClass(instrumento string) string {
+	switch instrumento {
+	case "RentaFija":
+		return "shrink-0 whitespace-nowrap rounded-lg border border-primary/30 bg-gold-soft px-2 py-0.5 text-[10px] font-semibold text-primary"
+	case "Criptomonedas":
+		return "shrink-0 whitespace-nowrap rounded-lg border border-gain/30 bg-gain/10 px-2 py-0.5 text-[10px] font-semibold text-gain"
+	default:
+		return "shrink-0 whitespace-nowrap rounded-lg border border-border bg-secondary px-2 py-0.5 text-[10px] font-semibold text-muted-foreground"
+	}
+}
+
+templ CargarOperacionCard(data PageData) {
+	<section class="relative z-20 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+		<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+			<h2 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+				if data.Form.IsEdit {
+					EDITAR OPERACIÓN #{ strconv.Itoa(int(data.Form.ID)) }
+				} else {
+					CARGAR OPERACIÓN
+				}
+			</h2>
+			if data.Form.IsEdit {
+				<a
+					href="/operaciones"
+					class="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+				>
+					Cancelar edición
+				</a>
+			}
+		</div>
+
+		if data.FormError != "" {
+			<div class="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive" role="alert">
+				{ data.FormError }
+			</div>
+		}
+		if data.FormSuccess != "" {
+			<div class="mb-4 rounded-xl border border-gain/30 bg-gain/10 px-4 py-2.5 text-sm text-gain" role="status">
+				{ data.FormSuccess }
+			</div>
+		}
+
+		<form action={ templ.SafeURL(formAction(data.Form)) } method="POST" class="space-y-4">
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+				<div class="lg:col-span-2">
+					<label for="op-fecha" class={ labelBaseClass }>Fecha</label>
+					<input
+						id="op-fecha"
+						name="fecha"
+						type="date"
+						required
+						value={ func() string {
+							if data.Form.Fecha != "" {
+								return data.Form.Fecha
+							}
+							return data.TodayISO
+						}() }
+						class={ inputBaseClass }
+					/>
+				</div>
+
+				<div class="lg:col-span-1">
+					<label for="op-tipo" class={ labelBaseClass }>Tipo</label>
+					<select id="op-tipo" name="operation" class={ inputBaseClass }>
+						<option value="Compra" selected?={ data.Form.Tipo != "Venta" }>Compra</option>
+						<option value="Venta" selected?={ data.Form.Tipo == "Venta" }>Venta</option>
+					</select>
+				</div>
+
+				<div class="lg:col-span-2">
+					<label for="op-ticker" class={ labelBaseClass }>Ticker</label>
+					<div id="op-ticker-combobox" class="relative">
+						<input
+							id="op-ticker"
+							name="ticker"
+							type="text"
+							required
+							autocomplete="off"
+							role="combobox"
+							aria-autocomplete="list"
+							aria-expanded="false"
+							aria-controls="op-ticker-dropdown"
+							value={ data.Form.Ticker }
+							placeholder="AAPL"
+							class={ inputBaseClass + " pr-8 uppercase" }
+						/>
+						<svg
+							class="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="m6 9 6 6 6-6"></path>
+						</svg>
+
+						<div
+							id="op-ticker-dropdown"
+							role="listbox"
+							aria-label="Sugerencias de tickers"
+							class="hidden absolute left-0 top-full z-50 mt-1.5 max-h-72 w-full sm:w-80 overflow-y-auto rounded-2xl border border-border-strong bg-[var(--toast-bg)] p-1.5 backdrop-blur-md [box-shadow:var(--panel-shadow)]"
+						>
+							for _, opt := range data.TickerOptions {
+								<button
+									type="button"
+									role="option"
+									tabindex="-1"
+									aria-selected="false"
+									data-ticker-option=""
+									data-ticker={ opt.Ticker }
+									data-nombre={ opt.Nombre }
+									data-instrumento={ opt.Instrumento }
+									data-uso={ strconv.FormatInt(opt.UsoCount, 10) }
+									class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-secondary"
+								>
+									<div class="min-w-0 flex-1">
+										<div class="flex items-center gap-1.5">
+											<span class="font-mono text-sm font-semibold text-foreground">{ opt.Ticker }</span>
+											if opt.UsoCount > 0 {
+												<span class="inline-flex items-center rounded-full bg-gold-soft px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-primary">
+													{ opt.UsoLabel() }
+												</span>
+											}
+										</div>
+										if opt.ShowNombre() {
+											<p class="truncate text-xs text-muted-foreground">{ opt.Nombre }</p>
+										}
+									</div>
+									<span class={ tickerInstrumentBadgeClass(opt.Instrumento) }>
+										{ opt.DisplayInstrumentoLabel() }
+									</span>
+								</button>
+							}
+							<div
+								id="op-ticker-empty"
+								class="hidden px-3 py-2 text-xs text-muted-foreground"
+							>
+								Sin coincidencias — podés cargar este ticker manualmente.
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<div class="lg:col-span-2">
+					<label for="op-instrumento" class={ labelBaseClass }>Instrumento</label>
+					<select id="op-instrumento" name="instrumento" class={ inputBaseClass }>
+						<option value="Acciones" selected?={ data.Form.Instrumento == "" || data.Form.Instrumento == "Acciones" }>Acción / Cedears</option>
+						<option value="RentaFija" selected?={ data.Form.Instrumento == "RentaFija" }>Renta Fija</option>
+						<option value="Criptomonedas" selected?={ data.Form.Instrumento == "Criptomonedas" }>Cripto</option>
+					</select>
+				</div>
+
+				<div class="lg:col-span-1">
+					<label for="op-moneda" class={ labelBaseClass }>Moneda</label>
+					<select id="op-moneda" name="moneda_precio" class={ inputBaseClass }>
+						<option value="ARS" selected?={ data.Form.MonedaPrecio == "" || data.Form.MonedaPrecio == "ARS" }>ARS</option>
+						<option value="USD" selected?={ data.Form.MonedaPrecio == "USD" }>USD</option>
+						<option value="USDT" selected?={ data.Form.MonedaPrecio == "USDT" }>USDT</option>
+					</select>
+				</div>
+
+				<div class="lg:col-span-1">
+					<label for="op-precio" class={ labelBaseClass }>Precio</label>
+					<input
+						id="op-precio"
+						name="precio"
+						type="number"
+						step="any"
+						min="0"
+						required
+						value={ data.Form.Precio }
+						placeholder="0,00"
+						class={ inputBaseClass }
+					/>
+				</div>
+
+				<div class="lg:col-span-1">
+					<label for="op-cantidad" class={ labelBaseClass }>Cantidad</label>
+					<input
+						id="op-cantidad"
+						name="cantidad"
+						type="number"
+						step="any"
+						min="0.00000001"
+						required
+						value={ data.Form.Cantidad }
+						placeholder="0"
+						class={ inputBaseClass }
+					/>
+				</div>
+
+				<div class="lg:col-span-2">
+					<label for="op-cotizacion" class={ labelBaseClass }>Dólar ref. (ARS)</label>
+					<input
+						id="op-cotizacion"
+						name="cotizacion_usd"
+						type="number"
+						step="any"
+						min="1"
+						value={ data.Form.Cotizacion }
+						placeholder="1450"
+						class={ inputBaseClass }
+					/>
+				</div>
+			</div>
+
+			<div class="flex flex-wrap items-center gap-3 pt-1">
+				<button
+					type="submit"
+					class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+				>
+					if data.Form.IsEdit {
+						<span>Guardar cambios</span>
+					} else {
+						<span>+</span>
+						<span>Cargar operación</span>
+					}
+				</button>
+				if data.Form.IsEdit {
+					<a
+						href="/operaciones"
+						class="inline-flex items-center rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
+					>
+						Cancelar
+					</a>
+				}
+			</div>
+		</form>
+
+		<script>
+			(() => {
+				const combobox = document.getElementById("op-ticker-combobox");
+				const input = document.getElementById("op-ticker");
+				const dropdown = document.getElementById("op-ticker-dropdown");
+				const emptyState = document.getElementById("op-ticker-empty");
+				const instrumentoSelect = document.getElementById("op-instrumento");
+				if (!combobox || !input || !dropdown) return;
+
+				const options = Array.from(dropdown.querySelectorAll("[data-ticker-option]"));
+				const exactMap = new Map();
+				for (const opt of options) {
+					const ticker = (opt.dataset.ticker || "").trim().toUpperCase();
+					const instrumento = (opt.dataset.instrumento || "").trim();
+					if (ticker && !exactMap.has(ticker)) {
+						exactMap.set(ticker, { ticker, instrumento });
+					}
+				}
+
+				const validInstrumentos = new Set(["Acciones", "RentaFija", "Criptomonedas"]);
+				let activeIndex = -1;
+				let feedbackTimer = null;
+
+				const getVisibleOptions = () => options.filter((opt) => !opt.classList.contains("hidden"));
+
+				const clearActive = () => {
+					for (const opt of options) {
+						opt.classList.remove("bg-gold-soft");
+						opt.setAttribute("aria-selected", "false");
+					}
+					activeIndex = -1;
+				};
+
+				const setActive = (idx) => {
+					const visible = getVisibleOptions();
+					clearActive();
+					if (visible.length === 0 || idx < 0 || idx >= visible.length) return;
+					activeIndex = idx;
+					const current = visible[activeIndex];
+					current.classList.add("bg-gold-soft");
+					current.setAttribute("aria-selected", "true");
+					current.scrollIntoView({ block: "nearest" });
+				};
+
+				const applyInstrumento = (instrumento, forceFeedback) => {
+					if (!instrumentoSelect || !validInstrumentos.has(instrumento)) return;
+					const changed = instrumentoSelect.value !== instrumento;
+					instrumentoSelect.value = instrumento;
+					if (changed || forceFeedback) {
+						instrumentoSelect.dispatchEvent(new Event("change", { bubbles: true }));
+						instrumentoSelect.classList.add("border-primary", "ring-2", "ring-primary/20");
+						if (feedbackTimer) clearTimeout(feedbackTimer);
+						feedbackTimer = setTimeout(() => {
+							instrumentoSelect.classList.remove("border-primary", "ring-2", "ring-primary/20");
+						}, 900);
+					}
+				};
+
+				const syncExactInstrument = () => {
+					const key = input.value.trim().toUpperCase();
+					const match = exactMap.get(key);
+					if (match) {
+						applyInstrumento(match.instrumento, false);
+					}
+				};
+
+				const filterOptions = () => {
+					const q = input.value.trim().toUpperCase();
+					let visibleCount = 0;
+					for (const opt of options) {
+						const ticker = (opt.dataset.ticker || "").toUpperCase();
+						const nombre = (opt.dataset.nombre || "").toUpperCase();
+						const matches = q === "" || ticker.includes(q) || nombre.includes(q);
+						opt.classList.toggle("hidden", !matches);
+						if (matches) visibleCount++;
+					}
+					if (emptyState) {
+						emptyState.classList.toggle("hidden", visibleCount > 0 || q === "");
+					}
+					if (q !== "" && visibleCount > 0) {
+						setActive(0);
+					} else {
+						clearActive();
+					}
+				};
+
+				const openDropdown = () => {
+					if (options.length === 0) return;
+					filterOptions();
+					dropdown.classList.remove("hidden");
+					input.setAttribute("aria-expanded", "true");
+				};
+
+				const closeDropdown = () => {
+					dropdown.classList.add("hidden");
+					input.setAttribute("aria-expanded", "false");
+					clearActive();
+				};
+
+				const selectOption = (btn) => {
+					const ticker = (btn.dataset.ticker || "").trim().toUpperCase();
+					const instrumento = (btn.dataset.instrumento || "").trim();
+					input.value = ticker;
+					closeDropdown();
+					applyInstrumento(instrumento, true);
+				};
+
+				input.addEventListener("focus", () => {
+					openDropdown();
+				});
+
+				input.addEventListener("click", () => {
+					if (dropdown.classList.contains("hidden")) {
+						openDropdown();
+					}
+				});
+
+				input.addEventListener("input", () => {
+					openDropdown();
+					syncExactInstrument();
+				});
+
+				input.addEventListener("change", () => {
+					syncExactInstrument();
+				});
+
+				input.addEventListener("blur", () => {
+					closeDropdown();
+				});
+
+				input.addEventListener("keydown", (e) => {
+					const isOpen = !dropdown.classList.contains("hidden");
+					if (e.key === "ArrowDown") {
+						e.preventDefault();
+						if (!isOpen) {
+							openDropdown();
+							setActive(0);
+							return;
+						}
+						const visible = getVisibleOptions();
+						if (visible.length > 0) {
+							setActive(activeIndex < 0 ? 0 : (activeIndex + 1) % visible.length);
+						}
+					} else if (e.key === "ArrowUp") {
+						e.preventDefault();
+						if (!isOpen) {
+							openDropdown();
+							const visible = getVisibleOptions();
+							if (visible.length > 0) setActive(visible.length - 1);
+							return;
+						}
+						const visible = getVisibleOptions();
+						if (visible.length > 0) {
+							setActive(activeIndex <= 0 ? visible.length - 1 : activeIndex - 1);
+						}
+					} else if (e.key === "Enter") {
+						if (isOpen && activeIndex >= 0) {
+							const visible = getVisibleOptions();
+							if (visible[activeIndex]) {
+								e.preventDefault();
+								selectOption(visible[activeIndex]);
+							}
+						}
+					} else if (e.key === "Escape") {
+						if (isOpen) {
+							e.preventDefault();
+							closeDropdown();
+						}
+					}
+				});
+
+				dropdown.addEventListener("mousedown", (e) => {
+					e.preventDefault();
+					const btn = e.target.closest("[data-ticker-option]");
+					if (btn) {
+						selectOption(btn);
+					}
+				});
+
+				dropdown.addEventListener("mousemove", (e) => {
+					const btn = e.target.closest("[data-ticker-option]");
+					if (!btn || btn.classList.contains("hidden")) return;
+					const visible = getVisibleOptions();
+					const idx = visible.indexOf(btn);
+					if (idx >= 0 && idx !== activeIndex) {
+						setActive(idx);
+					}
+				});
+
+				document.addEventListener("mousedown", (e) => {
+					if (!combobox.contains(e.target)) {
+						closeDropdown();
+					}
+				});
+			})();
+		</script>
+	</section>
+}
+
+templ FiltrosActiveBadge(f FilterValues, oob bool) {
+	<span
+		id="filtros-active-badge"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class={ func() string {
+			if f.ActiveCount() > 0 {
+				return "inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold leading-none text-primary-foreground"
+			}
+			return "hidden"
+		}() }
+	>
+		if f.ActiveCount() > 0 {
+			{ strconv.Itoa(f.ActiveCount()) }
+		}
+	</span>
+}
+
+templ FiltrosClearButton(f FilterValues, oob bool) {
+	<span
+		id="filtros-limpiar-wrap"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class={ func() string {
+			if f.HasActiveFilters() {
+				return "inline-flex"
+			}
+			return "hidden"
+		}() }
+	>
+		<a
+			href="/operaciones"
+			class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+		>
+			<svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+				<path d="M3 3v5h5"></path>
+			</svg>
+			Limpiar filtros
+		</a>
+	</span>
+}
+
+templ FiltrosBar(f FilterValues) {
+	<div
+		id="operaciones-filtros-panel"
+		class={ func() string {
+			if f.HasActiveFilters() {
+				return "mb-5"
+			}
+			return "mb-5 hidden"
+		}() }
+	>
+		<form
+			id="operaciones-filtros"
+			action="/operaciones"
+			method="GET"
+			hx-get="/operaciones"
+			hx-target="#operaciones-historial"
+			hx-swap="outerHTML"
+			hx-push-url="true"
+			hx-indicator="#filtros-loading"
+			hx-trigger="submit, change from:select, change from:input[type='date'], input changed delay:350ms from:input[type='text']"
+			class="rounded-xl border border-border/80 bg-secondary/40 p-4"
+		>
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+				<div>
+					<label for="filtro-ticker" class={ labelBaseClass }>Acción / Ticker</label>
+					<input
+						id="filtro-ticker"
+						name="ticker"
+						type="text"
+						value={ f.Ticker }
+						placeholder="Ej. NVDA, AAPL..."
+						autocomplete="off"
+						class={ inputBaseClass + " bg-card uppercase" }
+					/>
+				</div>
+
+				<div>
+					<label for="filtro-tipo" class={ labelBaseClass }>Tipo</label>
+					<select id="filtro-tipo" name="tipo" class={ inputBaseClass + " bg-card" }>
+						<option value="" selected?={ f.Tipo == "" }>Todos</option>
+						<option value="Compra" selected?={ f.Tipo == "Compra" }>Compra</option>
+						<option value="Venta" selected?={ f.Tipo == "Venta" }>Venta</option>
+					</select>
+				</div>
+
+				<div>
+					<label for="filtro-fecha-desde" class={ labelBaseClass }>Fecha desde</label>
+					<input
+						id="filtro-fecha-desde"
+						name="fecha_desde"
+						type="date"
+						value={ f.FechaDesde }
+						class={ inputBaseClass + " bg-card" }
+					/>
+				</div>
+
+				<div>
+					<label for="filtro-fecha-hasta" class={ labelBaseClass }>Fecha hasta</label>
+					<input
+						id="filtro-fecha-hasta"
+						name="fecha_hasta"
+						type="date"
+						value={ f.FechaHasta }
+						class={ inputBaseClass + " bg-card" }
+					/>
+				</div>
+			</div>
+		</form>
+	</div>
+}
+
+templ OperationsTablePartial(data PageData, oobCount bool) {
+	if oobCount {
+		<span
+			id="operaciones-count"
+			hx-swap-oob="true"
+			class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+		>
+			{ data.CountLabel() }
+		</span>
+		@FiltrosActiveBadge(data.Filters, true)
+		@FiltrosClearButton(data.Filters, true)
+	}
+
+	<div id="operaciones-historial">
+		if data.FilterError != "" {
+			<div class="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+				{ data.FilterError }
+			</div>
+		}
+
+		if len(data.Operations) == 0 {
+			<div class="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 text-center">
+				<p class="text-sm font-medium text-foreground">
+					if data.Filters.HasActiveFilters() {
+						No se encontraron operaciones con los filtros aplicados
+					} else {
+						Todavía no tenés operaciones registradas
+					}
+				</p>
+				<p class="mt-1 text-xs text-muted-foreground">
+					if data.Filters.HasActiveFilters() {
+						Probá ajustando el rango de fechas, el tipo o el ticker buscado.
+					} else {
+						Cargá tu primera operación desde el formulario superior para verla en el historial.
+					}
+				</p>
+				if data.Filters.HasActiveFilters() {
+					<a
+						href="/operaciones"
+						class="mt-4 inline-flex items-center rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+					>
+						Ver todas las operaciones
+					</a>
+				}
+			</div>
+		} else {
+			<div class="overflow-x-auto">
+				<table class="w-full min-w-[860px] border-collapse text-left text-sm">
+					<thead>
+						<tr class="border-b border-border text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+							<th class="py-3 pr-4">Fecha</th>
+							<th class="px-3 py-3">Tipo</th>
+							<th class="px-3 py-3">Ticker</th>
+							<th class="px-3 py-3">Instrumento</th>
+							<th class="px-3 py-3 text-right">Precio</th>
+							<th class="px-3 py-3 text-right">Cant.</th>
+							<th class="px-3 py-3 text-right">Total ARS</th>
+							<th class="px-3 py-3 text-right">Total USD</th>
+							<th class="px-3 py-3 text-right">Días</th>
+							<th class="py-3 pl-3 text-right"><span class="sr-only">Acciones</span></th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-border/70">
+						for _, op := range data.Operations {
+							<tr class={ "transition-colors hover:bg-secondary/40 " + func() string {
+								if data.Form.IsEdit && data.Form.ID == op.ID {
+									return "bg-secondary/60"
+								}
+								return ""
+							}() }>
+								<td class="whitespace-nowrap py-3.5 pr-4 tabular-nums text-muted-foreground">
+									{ op.FechaFmt }
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 font-medium">
+									if op.Tipo == "Compra" {
+										<span class="text-gain">{ op.Tipo }</span>
+									} else {
+										<span class="text-destructive">{ op.Tipo }</span>
+									}
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 font-semibold text-foreground">
+									{ op.Ticker }
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-muted-foreground">
+									{ op.InstrumentoLabel }
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-foreground">
+									{ op.PrecioFmt }
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-foreground">
+									{ op.CantidadFmt }
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-foreground">
+									{ "$ " + op.TotalARSFmt }
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-muted-foreground">
+									{ "USD " + op.TotalUSDFmt }
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right text-muted-foreground">
+									{ op.DiasFmt }
+								</td>
+								<td class="whitespace-nowrap py-3.5 pl-3 text-right">
+									<div class="inline-flex items-center gap-1">
+										<a
+											href={ templ.SafeURL(fmt.Sprintf("/operaciones?edit=%d", op.ID)) }
+											title="Editar operación"
+											aria-label={ "Editar operación " + op.Ticker }
+											class="inline-flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+										>
+											<svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+												<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+											</svg>
+										</a>
+										<form
+											action={ templ.SafeURL(fmt.Sprintf("/operaciones/%d/eliminar", op.ID)) }
+											method="POST"
+											onsubmit="return confirm('¿Seguro que querés borrar esta operación?');"
+											class="inline"
+										>
+											<button
+												type="submit"
+												title="Eliminar operación"
+												aria-label={ "Eliminar operación " + op.Ticker }
+												class="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+											>
+												<svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+													<path d="M3 6h18"></path>
+													<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+													<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+												</svg>
+											</button>
+										</form>
+									</div>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+
+			if data.TotalPages > 1 {
+				<div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4 text-xs text-muted-foreground">
+					<p>
+						Mostrando <span class="font-medium text-foreground">{ strconv.FormatInt(data.ShowingFrom(), 10) }</span>–<span class="font-medium text-foreground">{ strconv.FormatInt(data.ShowingTo(), 10) }</span> de <span class="font-medium text-foreground">{ strconv.FormatInt(data.TotalCount, 10) }</span> operaciones
+					</p>
+
+					<div class="flex items-center gap-1.5">
+						if data.Page > 1 {
+							<a
+								href={ templ.SafeURL(data.Filters.QueryURL(data.Page - 1)) }
+								hx-get={ data.Filters.QueryURL(data.Page - 1) }
+								hx-target="#operaciones-historial"
+								hx-swap="outerHTML"
+								hx-push-url="true"
+								hx-indicator="#filtros-loading"
+								class="rounded-lg border border-border bg-background px-3 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary"
+							>
+								Anterior
+							</a>
+						} else {
+							<span class="cursor-not-allowed rounded-lg border border-border/60 px-3 py-1.5 text-muted-foreground/50">
+								Anterior
+							</span>
+						}
+
+						<span class="px-2 font-medium text-foreground">
+							Página { strconv.Itoa(data.Page) } de { strconv.Itoa(data.TotalPages) }
+						</span>
+
+						if data.Page < data.TotalPages {
+							<a
+								href={ templ.SafeURL(data.Filters.QueryURL(data.Page + 1)) }
+								hx-get={ data.Filters.QueryURL(data.Page + 1) }
+								hx-target="#operaciones-historial"
+								hx-swap="outerHTML"
+								hx-push-url="true"
+								hx-indicator="#filtros-loading"
+								class="rounded-lg border border-border bg-background px-3 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary"
+							>
+								Siguiente
+							</a>
+						} else {
+							<span class="cursor-not-allowed rounded-lg border border-border/60 px-3 py-1.5 text-muted-foreground/50">
+								Siguiente
+							</span>
+						}
+					</div>
+				</div>
+			}
+		}
+	</div>
+}

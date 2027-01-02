@@ -1,0 +1,519 @@
+package acciones
+
+import "trackinv.com/internal/views/components/app"
+
+func percentTextClass(pos bool, neg bool) string {
+	if pos {
+		return "text-gain"
+	}
+	if neg {
+		return "text-destructive"
+	}
+	return "text-muted-foreground"
+}
+
+func currencyBtnClass(active bool) string {
+	if active {
+		return "rounded-full bg-accent-gradient px-3.5 py-1 text-xs font-semibold text-white shadow-xs transition-colors"
+	}
+	return "rounded-full px-3.5 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+}
+
+templ AccionesPage(data PageData) {
+	@app.Layout("acciones", "Acciones / Cedears", data.UserName, data.UserEmail) {
+		<div class="space-y-6">
+			@KPIGrid(data, false)
+
+			<section class="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+				<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+					<div class="flex items-center gap-2.5">
+						<h1 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+							ACCIONES / CEDEARS
+						</h1>
+						<span
+							id="acciones-loading"
+							class="htmx-indicator inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+						>
+							<span class="size-3 animate-spin rounded-full border-2 border-muted-foreground/40 border-t-primary"></span>
+							Actualizando...
+						</span>
+					</div>
+
+					<div class="flex flex-wrap items-center gap-3">
+						<form
+							id="acciones-controls"
+							action="/acciones"
+							method="GET"
+							hx-get="/acciones"
+							hx-target="#acciones-contenido"
+							hx-swap="outerHTML"
+							hx-push-url="true"
+							hx-indicator="#acciones-loading"
+							hx-trigger="submit, input changed delay:300ms from:#acciones-search, search from:#acciones-search"
+							class="flex items-center"
+						>
+							@HiddenStateInputs(data, false)
+							<input
+								id="acciones-search"
+								name="q"
+								type="search"
+								value={ data.Search }
+								placeholder="Buscar ticker, empresa, sector..."
+								autocomplete="off"
+								class="h-9 w-56 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground/70 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 sm:w-64"
+							/>
+						</form>
+
+						@CurrencyToggle(data, false)
+					</div>
+				</div>
+
+				@AccionesTablePartial(data, false)
+			</section>
+
+			@DistributionCharts(data, false)
+		</div>
+	}
+}
+
+templ DistributionCharts(data PageData, oob bool) {
+	<section
+		id="acciones-graficos"
+		if oob {
+			hx-swap-oob="true"
+		}
+		aria-label="Distribución de cartera de acciones y cedears"
+		class={ func() string {
+			if len(data.Charts) > 0 && data.TotalPositions > 0 {
+				return "grid grid-cols-1 gap-4 lg:grid-cols-3"
+			}
+			return "hidden"
+		}() }
+	>
+		if len(data.Charts) > 0 && data.TotalPositions > 0 {
+			for _, chart := range data.Charts {
+				<article class="flex flex-col rounded-2xl border border-border bg-card p-5 shadow-sm">
+					<div class="mb-4 flex items-center justify-between gap-2">
+						<h2 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+							{ chart.Title }
+						</h2>
+						<span class="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
+							{ data.Currency }
+						</span>
+					</div>
+
+					<div class="flex justify-center py-2">
+						<div class="relative size-48">
+							<svg
+								viewBox="0 0 160 160"
+								class="size-full -rotate-90"
+								role="img"
+								aria-label={ "Gráfico de distribución " + chart.Title }
+							>
+								<circle
+									cx="80"
+									cy="80"
+									r="56"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="22"
+									class="text-secondary"
+								></circle>
+								for _, slice := range chart.Slices {
+									<circle
+										cx="80"
+										cy="80"
+										r="56"
+										fill="none"
+										stroke={ slice.Color }
+										stroke-width="22"
+										stroke-dasharray={ slice.DashArray }
+										stroke-dashoffset={ slice.DashOffset }
+										class="transition-opacity hover:opacity-90"
+									>
+										<title>{ slice.Tooltip }</title>
+									</circle>
+								}
+							</svg>
+							<div
+								style="pointer-events: none;"
+								class="absolute inset-0 flex flex-col items-center justify-center px-6 text-center"
+							>
+								<span class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+									Total
+								</span>
+								<span class="mt-0.5 w-full truncate font-display text-xs font-bold tabular-nums text-foreground">
+									{ chart.TotalFmt }
+								</span>
+							</div>
+						</div>
+					</div>
+
+					<ul class="mt-4 divide-y divide-border/70 border-t border-border/70 pt-2">
+						for _, slice := range chart.Slices {
+							<li class="flex items-center justify-between gap-2 py-2 text-xs">
+								<div class="flex min-w-0 items-center gap-2">
+									<span
+										class="size-2.5 shrink-0 rounded-full"
+										style={ "background-color: " + slice.Color + ";" }
+										aria-hidden="true"
+									></span>
+									<span class="truncate font-medium text-foreground" title={ slice.Label }>
+										{ slice.Label }
+									</span>
+								</div>
+								<div class="flex shrink-0 items-center gap-2.5 font-mono tabular-nums">
+									<span class="font-mono text-muted-foreground">{ slice.AmountFmt }</span>
+									<span class="font-mono font-semibold text-foreground">{ slice.PercentFmt }</span>
+								</div>
+							</li>
+						}
+					</ul>
+				</article>
+			}
+		}
+	</section>
+}
+
+templ HiddenStateInputs(data PageData, oob bool) {
+	<span
+		id="acciones-hidden-state"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		<input type="hidden" name="currency" value={ data.Currency }/>
+		<input type="hidden" name="sort" value={ data.SortBy }/>
+		<input type="hidden" name="dir" value={ data.SortDir }/>
+	</span>
+}
+
+templ CurrencyToggle(data PageData, oob bool) {
+	<div
+		id="acciones-currency-toggle"
+		if oob {
+			hx-swap-oob="true"
+		}
+		role="group"
+		aria-label="Moneda de visualización"
+		class="inline-flex items-center rounded-full border border-border bg-secondary/70 p-0.5"
+	>
+		<a
+			href={ templ.SafeURL(data.CurrencyURL("USD")) }
+			hx-get={ data.CurrencyURL("USD") }
+			hx-target="#acciones-contenido"
+			hx-swap="outerHTML"
+			hx-push-url="true"
+			hx-indicator="#acciones-loading"
+			class={ currencyBtnClass(data.Currency == "USD") }
+		>
+			USD
+		</a>
+		<a
+			href={ templ.SafeURL(data.CurrencyURL("ARS")) }
+			hx-get={ data.CurrencyURL("ARS") }
+			hx-target="#acciones-contenido"
+			hx-swap="outerHTML"
+			hx-push-url="true"
+			hx-indicator="#acciones-loading"
+			class={ currencyBtnClass(data.Currency == "ARS") }
+		>
+			ARS
+		</a>
+	</div>
+}
+
+templ KPIGrid(data PageData, oob bool) {
+	<section
+		id="acciones-kpis"
+		if oob {
+			hx-swap-oob="true"
+		}
+		aria-label="Resumen de acciones y cedears"
+		class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+	>
+		<!-- Tenencia -->
+		<article class="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-sm">
+			<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+				{ data.TenenciaLabel }
+			</p>
+			<p class="mt-3 font-display text-xl font-bold tracking-tight tabular-nums text-foreground">
+				{ data.TotalTenenciaFmt }
+			</p>
+		</article>
+
+		<!-- Rendimiento en moneda -->
+		<article class="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-sm">
+			<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+				{ data.RendimientoLabel }
+			</p>
+			<p class={ "mt-3 font-display text-xl font-bold tracking-tight tabular-nums " + func() string {
+				if data.TotalGPIsPositive {
+					return "text-gain"
+				}
+				return "text-foreground"
+			}() }>
+				{ data.TotalGPFmt }
+			</p>
+		</article>
+
+		<!-- Rendimiento (%) -->
+		<article class="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-sm">
+			<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+				RENDIMIENTO (%)
+			</p>
+			<p class={ "mt-3 flex items-center gap-1.5 font-display text-xl font-bold tracking-tight tabular-nums " + percentTextClass(data.TotalRendIsPositive, data.TotalRendIsNegative) }>
+				if data.TotalRendIsNegative {
+					<span class="text-xs" aria-hidden="true">▼</span>
+				}
+				<span>{ data.TotalRendPctFmt }</span>
+			</p>
+		</article>
+
+		<!-- Rendimiento diario (%) -->
+		<article class="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-sm">
+			<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+				RENDIMIENTO DIARIO(%)
+			</p>
+			<p class={ "mt-3 flex items-center gap-1.5 font-display text-xl font-bold tracking-tight tabular-nums " + percentTextClass(data.RendDiarioIsPositive, data.RendDiarioIsNegative) }>
+				if data.RendDiarioIsNegative {
+					<span class="text-xs" aria-hidden="true">▼</span>
+				}
+				<span>{ data.RendDiarioPctFmt }</span>
+			</p>
+		</article>
+
+		<!-- Top Ganador -->
+		<article class="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-sm">
+			<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+				TOP GANADOR (VAR. DIARIA)
+			</p>
+			if data.TopGanador.HasData {
+				<div class="mt-3 flex items-baseline justify-between gap-2">
+					<div class="min-w-0">
+						<p class="truncate font-display text-lg font-bold tracking-tight text-foreground">
+							{ data.TopGanador.Ticker }
+						</p>
+						<p class="truncate text-xs text-muted-foreground" title={ data.TopGanador.Nombre }>
+							{ data.TopGanador.Nombre }
+						</p>
+					</div>
+					<span class={ "shrink-0 text-sm font-semibold tabular-nums " + percentTextClass(data.TopGanador.IsPositive, data.TopGanador.IsNegative) }>
+						if data.TopGanador.IsNegative {
+							<span class="mr-0.5 text-[10px]" aria-hidden="true">▼</span>
+						}
+						{ data.TopGanador.VarFmt }
+					</span>
+				</div>
+			} else {
+				<p class="mt-3 text-lg font-semibold text-muted-foreground">—</p>
+			}
+		</article>
+
+		<!-- Top Perdedor -->
+		<article class="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-sm">
+			<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+				TOP PERDEDOR (VAR. DIARIA)
+			</p>
+			if data.TopPerdedor.HasData {
+				<div class="mt-3 flex items-baseline justify-between gap-2">
+					<div class="min-w-0">
+						<p class="truncate font-display text-lg font-bold tracking-tight text-foreground">
+							{ data.TopPerdedor.Ticker }
+						</p>
+						<p class="truncate text-xs text-muted-foreground" title={ data.TopPerdedor.Nombre }>
+							{ data.TopPerdedor.Nombre }
+						</p>
+					</div>
+					<span class={ "shrink-0 text-sm font-semibold tabular-nums " + percentTextClass(data.TopPerdedor.IsPositive, data.TopPerdedor.IsNegative) }>
+						if data.TopPerdedor.IsNegative {
+							<span class="mr-0.5 text-[10px]" aria-hidden="true">▼</span>
+						}
+						{ data.TopPerdedor.VarFmt }
+					</span>
+				</div>
+			} else {
+				<p class="mt-3 text-lg font-semibold text-muted-foreground">—</p>
+			}
+		</article>
+	</section>
+}
+
+templ SortableHeader(data PageData, col string, label string, alignRight bool) {
+	<th class={ func() string {
+		if alignRight {
+			return "whitespace-nowrap px-3 py-3 text-right"
+		}
+		return "whitespace-nowrap px-3 py-3 text-left"
+	}() }>
+		<a
+			href={ templ.SafeURL(data.SortURL(col)) }
+			hx-get={ data.SortURL(col) }
+			hx-target="#acciones-contenido"
+			hx-swap="outerHTML"
+			hx-push-url="true"
+			hx-indicator="#acciones-loading"
+			class={ "inline-flex items-center gap-0.5 transition-colors hover:text-foreground " + func() string {
+				if data.SortBy == col {
+					return "text-foreground"
+				}
+				return ""
+			}() }
+		>
+			<span>{ label }</span>
+			if data.SortArrow(col) != "" {
+				<span>{ data.SortArrow(col) }</span>
+			}
+		</a>
+	</th>
+}
+
+templ AccionesTablePartial(data PageData, oobUpdates bool) {
+	if oobUpdates {
+		@KPIGrid(data, true)
+		@CurrencyToggle(data, true)
+		@HiddenStateInputs(data, true)
+		@DistributionCharts(data, true)
+	}
+
+	<div id="acciones-contenido">
+		if len(data.Positions) == 0 {
+			<div class="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 text-center">
+				<p class="text-sm font-medium text-foreground">
+					if data.Search != "" {
+						No se encontraron activos que coincidan con "{ data.Search }"
+					} else {
+						Todavía no tenés tenencias activas en Acciones / Cedears
+					}
+				</p>
+				<p class="mt-1 text-xs text-muted-foreground">
+					if data.Search != "" {
+						Probá buscando otro ticker, empresa, sector o país.
+					} else {
+						Cuando registres compras de acciones o CEDEARs, vas a ver tu cartera valuada acá.
+					}
+				</p>
+				if data.Search != "" {
+					<a
+						href={ templ.SafeURL(data.QueryURL(data.Currency, "", data.SortBy, data.SortDir)) }
+						class="mt-4 inline-flex items-center rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+					>
+						Ver todas las acciones
+					</a>
+				}
+			</div>
+		} else {
+			<div class="overflow-x-auto">
+				<table class="w-full min-w-[1080px] border-collapse text-left text-sm">
+					<thead>
+						<tr class="border-b border-border text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+							<th class="whitespace-nowrap py-3 pr-4 text-left">
+								<a
+									href={ templ.SafeURL(data.SortURL("ticker")) }
+									hx-get={ data.SortURL("ticker") }
+									hx-target="#acciones-contenido"
+									hx-swap="outerHTML"
+									hx-push-url="true"
+									hx-indicator="#acciones-loading"
+									class={ "inline-flex items-center gap-0.5 transition-colors hover:text-foreground " + func() string {
+										if data.SortBy == "ticker" {
+											return "text-foreground"
+										}
+										return ""
+									}() }
+								>
+									<span>TICKER / EMPRESA</span>
+									if data.SortArrow("ticker") != "" {
+										<span>{ data.SortArrow("ticker") }</span>
+									}
+								</a>
+							</th>
+							@SortableHeader(data, "cantidad", "CANTIDAD", true)
+							@SortableHeader(data, "ppc", "PPC", true)
+							@SortableHeader(data, "precio", "PRECIO", true)
+							@SortableHeader(data, "tenencia", "TENENCIA", true)
+							@SortableHeader(data, "peso", "% / CARTERA", true)
+							@SortableHeader(data, "gp", "G/P", true)
+							@SortableHeader(data, "rendimiento", "REND.", true)
+							@SortableHeader(data, "var_diaria", "VAR. DIARIA", true)
+							@SortableHeader(data, "sector", "SECTOR", false)
+							@SortableHeader(data, "pais", "PAÍS", false)
+							<th class="whitespace-nowrap py-3 pl-3 text-left">
+								<a
+									href={ templ.SafeURL(data.SortURL("posicion")) }
+									hx-get={ data.SortURL("posicion") }
+									hx-target="#acciones-contenido"
+									hx-swap="outerHTML"
+									hx-push-url="true"
+									hx-indicator="#acciones-loading"
+									class={ "inline-flex items-center gap-0.5 transition-colors hover:text-foreground " + func() string {
+										if data.SortBy == "posicion" {
+											return "text-foreground"
+										}
+										return ""
+									}() }
+								>
+									<span>POSICIÓN</span>
+									if data.SortArrow("posicion") != "" {
+										<span>{ data.SortArrow("posicion") }</span>
+									}
+								</a>
+							</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-border/70">
+						for _, row := range data.Positions {
+							<tr class="transition-colors hover:bg-secondary/40">
+								<td class="whitespace-nowrap py-3.5 pr-4">
+									<div class="font-semibold text-foreground">{ row.Ticker }</div>
+									<div class="max-w-[200px] truncate text-xs text-muted-foreground" title={ row.Nombre }>
+										{ row.Nombre }
+									</div>
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-foreground">
+									{ row.CantidadFmt }
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-muted-foreground">
+									{ row.PPCFmt }
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-foreground">
+									{ row.PrecioFmt }
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right font-medium tabular-nums text-foreground">
+									{ row.TenenciaFmt }
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-foreground">
+									{ row.PesoFmt }
+								</td>
+								<td class={ "whitespace-nowrap px-3 py-3.5 text-right font-medium tabular-nums " + percentTextClass(row.GPIsPositive, row.GPIsNegative) }>
+									{ row.GPFmt }
+								</td>
+								<td class={ "whitespace-nowrap px-3 py-3.5 text-right font-medium tabular-nums " + percentTextClass(row.RendIsPositive, row.RendIsNegative) }>
+									if row.RendIsNegative {
+										<span class="mr-0.5 text-[10px]" aria-hidden="true">▼</span>
+									}
+									{ row.RendFmt }
+								</td>
+								<td class={ "whitespace-nowrap px-3 py-3.5 text-right font-medium tabular-nums " + percentTextClass(row.VarIsPositive, row.VarIsNegative) }>
+									if row.VarIsNegative {
+										<span class="mr-0.5 text-[10px]" aria-hidden="true">▼</span>
+									}
+									{ row.VarFmt }
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-muted-foreground">
+									{ row.Sector }
+								</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-muted-foreground">
+									{ row.Pais }
+								</td>
+								<td class="whitespace-nowrap py-3.5 pl-3 text-muted-foreground">
+									{ row.PosicionFmt }
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</div>
+}

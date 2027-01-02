@@ -5,46 +5,161 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-    --color-background: var(--background);
-    --color-foreground: var(--foreground);
-    --color-card: var(--card);
-    --color-secondary: var(--secondary);
-    --color-border: var(--border);
-    --color-primary: var(--primary);
+    --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-display: "Manrope", "Inter", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    --color-background: var(--bg);
+    --color-foreground: var(--text);
+    --color-card: var(--panel);
+    --color-secondary: var(--panel-alt);
+    --color-border: var(--hair);
+    --color-border-strong: var(--hair-strong);
+    --color-primary: var(--gold);
     --color-primary-foreground: var(--primary-foreground);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-steel: var(--steel);
+    --color-muted-foreground: var(--muted);
+    --color-faint: var(--faint);
+    --color-steel: var(--gold);
+    --color-gold-soft: var(--gold-soft);
     --color-gain: var(--gain);
     --color-beige: var(--beige);
-    --color-destructive: var(--destructive);
+    --color-destructive: var(--loss);
 }
 
 :root {
-    --background: #f8fafc;
-    --foreground: #172033;
-    --card: #ffffff;
-    --secondary: #eef2f6;
-    --border: #dce2e9;
-    --primary: #243b53;
-    --primary-foreground: #ffffff;
-    --muted-foreground: #64748b;
-    --steel: #536b82;
-    --gain: #16a34a;
-    --beige: #dfc69a;
-    --destructive: #dc2626;
+    --accent-gradient: linear-gradient(135deg, #6FA8C7 0%, #4A5567 100%);
+
+    /* THEMES.light (exacto de theme.js) */
+    --bg: #F2EEE4;
+    --bg-image: radial-gradient(1200px circle at 8% -12%, rgba(74, 85, 103, 0.06), transparent 55%),
+        radial-gradient(1000px circle at 105% 0%, rgba(111, 168, 199, 0.05), transparent 55%),
+        #F2EEE4;
+    --panel: rgba(255, 255, 255, 0.72);
+    --panel-alt: rgba(255, 255, 255, 0.55);
+    --hair: rgba(27, 31, 36, 0.09);
+    --hair-strong: rgba(27, 31, 36, 0.18);
+    --text: #1B1F24;
+    --muted: #5F6670;
+    --faint: #9AA0A8;
+    --gold: #3E5872;
+    --gold-soft: rgba(62, 88, 114, 0.12);
+    --gain: #1E8A5F;
+    --loss: #C43D3D;
+    --beige: #C9BBA0;
+    --panel-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 24px 48px -26px rgba(27, 31, 36, 0.14);
+    --header-wash: transparent;
+    --toast-bg: rgba(255, 255, 255, 0.92);
+    --scrollbar: rgba(27, 31, 36, 0.2);
+    --tab-active-glow: 0 0 0 1px rgba(62, 88, 114, 0.22), 0 6px 16px -6px rgba(62, 88, 114, 0.3);
+    --primary-foreground: #FFFFFF;
+    --filtro-datepicker: none;
+
+    /* Aliases de compatibilidad */
+    --background: var(--bg);
+    --foreground: var(--text);
+    --card: var(--panel);
+    --secondary: var(--panel-alt);
+    --border: var(--hair);
+    --primary: var(--gold);
+    --muted-foreground: var(--muted);
+    --steel: var(--gold);
+    --destructive: var(--loss);
+
+    color-scheme: light;
 }
 
 .dark {
-    --background: #101820;
-    --foreground: #f1f5f9;
-    --card: #19232d;
-    --secondary: #24313e;
-    --border: #334454;
-    --primary: #cbd5e1;
-    --primary-foreground: #101820;
-    --muted-foreground: #94a3b8;
-    --steel: #a6b8ca;
-    --gain: #4ade80;
-    --beige: #dfc69a;
-    --destructive: #f87171;
+    /* THEMES.dark (exacto de theme.js) */
+    --bg: #14171B;
+    --bg-image: radial-gradient(1100px circle at 10% -10%, rgba(111, 168, 199, 0.08), transparent 55%),
+        radial-gradient(900px circle at 100% 0%, rgba(90, 100, 110, 0.08), transparent 55%),
+        #14171B;
+    --panel: rgba(255, 255, 255, 0.035);
+    --panel-alt: rgba(255, 255, 255, 0.055);
+    --hair: rgba(255, 255, 255, 0.08);
+    --hair-strong: rgba(255, 255, 255, 0.15);
+    --text: #EDEFF2;
+    --muted: #98A0AB;
+    --faint: #565C66;
+    --gold: #6FA8C7;
+    --gold-soft: rgba(111, 168, 199, 0.14);
+    --gain: #33D992;
+    --loss: #E2685F;
+    --beige: #C9BBA0;
+    --panel-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 24px 48px -32px rgba(0, 0, 0, 0.7);
+    --header-wash: transparent;
+    --toast-bg: rgba(16, 18, 21, 0.94);
+    --scrollbar: rgba(255, 255, 255, 0.14);
+    --tab-active-glow: 0 0 0 1px rgba(111, 168, 199, 0.28), 0 6px 18px -6px rgba(111, 168, 199, 0.38);
+    --primary-foreground: #14171B;
+    --filtro-datepicker: invert(0.7);
+
+    color-scheme: dark;
+}
+
+@layer base {
+    html,
+    body {
+        font-family: var(--font-sans);
+        background: var(--bg-image);
+        background-color: var(--bg);
+        background-attachment: fixed;
+        color: var(--text);
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+    }
+
+    th {
+        font-family: var(--font-sans);
+    }
+
+    td {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+    }
+
+    option {
+        background-color: var(--bg);
+        color: var(--text);
+    }
+
+    ::selection {
+        background: var(--gold-soft);
+    }
+
+    input[type="date"]::-webkit-calendar-picker-indicator,
+    input[type="month"]::-webkit-calendar-picker-indicator {
+        filter: var(--filtro-datepicker);
+        opacity: 0.7;
+        cursor: pointer;
+    }
+
+    ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: var(--scrollbar);
+        border-radius: 8px;
+    }
+}
+
+.bg-accent-gradient {
+    background: var(--accent-gradient);
+}
+
+.panel-surface {
+    box-shadow: var(--panel-shadow);
+    backdrop-filter: blur(8px);
+}
+
+/* Las tarjetas bg-card con shadow-sm heredan el brillo/sombra del tema original */
+.bg-card.shadow-sm {
+    box-shadow: var(--panel-shadow);
+    backdrop-filter: blur(8px);
 }

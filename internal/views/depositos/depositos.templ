@@ -1,0 +1,232 @@
+package depositos
+
+import (
+	"fmt"
+	"strconv"
+
+	"trackinv.com/internal/views/components/app"
+)
+
+const depInputCls = "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+
+templ DepositosPage(data PageData) {
+	@app.Layout("depositos", "Depósitos", data.UserName, data.UserEmail) {
+		<div class="space-y-6">
+			if data.FlashError != "" {
+				<div class="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive" role="alert">
+					{ data.FlashError }
+				</div>
+			}
+			if data.FlashSuccess != "" {
+				<div class="rounded-xl border border-gain/30 bg-gain/10 px-4 py-2.5 text-sm text-gain" role="status">
+					{ data.FlashSuccess }
+				</div>
+			}
+
+			<!-- Formularios lado a lado: Depósito y Retiro -->
+			<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+				@MovimientoForm("DEPÓSITO MENSUAL", "deposito", "Guardar depósito", data.CurrentMonth, data.USDRateFmt)
+				@MovimientoForm("RETIRO MENSUAL", "retiro", "Guardar extracción", data.CurrentMonth, data.USDRateFmt)
+			</div>
+
+			<!-- Historial de movimientos -->
+			<section class="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+				<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+					<div>
+						<h1 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+							HISTORIAL DE MOVIMIENTOS ({ strconv.FormatInt(data.TotalCount, 10) })
+						</h1>
+						<p class="mt-1 text-xs font-medium tabular-nums text-muted-foreground">
+							Neto: <span class="text-foreground">{ data.NetoARSFmt }</span> · <span class="text-foreground">{ data.NetoUSDFmt }</span>
+						</p>
+					</div>
+
+					<form
+						action="/depositos"
+						method="GET"
+						hx-get="/depositos"
+						hx-target="#depositos-tabla"
+						hx-swap="outerHTML"
+						hx-push-url="true"
+						hx-trigger="submit, change from:input[type='date']"
+						class="flex flex-wrap items-center gap-2"
+					>
+						<input
+							name="fecha_desde"
+							type="date"
+							value={ data.FechaDesde }
+							aria-label="Desde"
+							class="h-9 rounded-xl border border-border bg-background px-2.5 text-sm text-foreground focus:border-primary focus:outline-none"
+						/>
+						<input
+							name="fecha_hasta"
+							type="date"
+							value={ data.FechaHasta }
+							aria-label="Hasta"
+							class="h-9 rounded-xl border border-border bg-background px-2.5 text-sm text-foreground focus:border-primary focus:outline-none"
+						/>
+						<a
+							href="/depositos"
+							class="inline-flex h-9 items-center rounded-xl border border-border bg-background px-3 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+						>Limpiar</a>
+					</form>
+				</div>
+
+				@DepositosTablePartial(data)
+			</section>
+		</div>
+	}
+}
+
+templ MovimientoForm(titulo, tipo, textoBoton, currentMonth, usdRateFmt string) {
+	<section class="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+		<h2 class="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{ titulo }</h2>
+		<form action="/depositos" method="POST" class="space-y-4">
+			<input type="hidden" name="tipo" value={ tipo }/>
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+				<div>
+					<label class="mb-1.5 block text-xs font-medium text-muted-foreground">Mes</label>
+					<input
+						name="mes"
+						type="month"
+						required
+						value={ currentMonth }
+						class={ depInputCls }
+					/>
+				</div>
+				<div>
+					<label class="mb-1.5 block text-xs font-medium text-muted-foreground">Monto en $ (ARS)</label>
+					<input
+						name="monto_ars"
+						type="number"
+						step="any"
+						min="0"
+						placeholder="0,00"
+						class={ depInputCls }
+					/>
+				</div>
+				<div>
+					<label class="mb-1.5 block text-xs font-medium text-muted-foreground">
+						Monto en USD (ref. { usdRateFmt })
+					</label>
+					<input
+						name="monto_usd"
+						type="number"
+						step="any"
+						min="0"
+						placeholder="0,00"
+						class={ depInputCls }
+					/>
+				</div>
+			</div>
+			<p class="text-[11px] text-muted-foreground">
+				Si cargás una sola moneda, la otra se calcula automáticamente con el tipo de cambio de referencia.
+			</p>
+			<button
+				type="submit"
+				class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-xs transition-opacity hover:opacity-90"
+			>
+				<span>+</span>
+				<span>{ textoBoton }</span>
+			</button>
+		</form>
+	</section>
+}
+
+templ DepositosTablePartial(data PageData) {
+	<div id="depositos-tabla">
+		if len(data.Rows) == 0 {
+			<div class="rounded-xl border border-dashed border-border py-12 text-center">
+				<p class="text-sm font-medium text-foreground">Sin movimientos registrados todavía.</p>
+				<p class="mt-1 text-xs text-muted-foreground">Cargá un depósito o retiro mensual arriba.</p>
+			</div>
+		} else {
+			<div class="overflow-x-auto">
+				<table class="w-full min-w-[540px] border-collapse text-left text-sm">
+					<thead>
+						<tr class="border-b border-border text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+							<th class="py-3 pr-4">Mes</th>
+							<th class="px-3 py-3">Tipo</th>
+							<th class="px-3 py-3 text-right">Monto $</th>
+							<th class="px-3 py-3 text-right">Monto USD</th>
+							<th class="py-3 pl-3 text-right"><span class="sr-only">Eliminar</span></th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-border/70">
+						for _, r := range data.Rows {
+							<tr class="hover:bg-secondary/40">
+								<td class="whitespace-nowrap py-3.5 pr-4 font-medium text-foreground">{ r.MesLabel }</td>
+								<td class="whitespace-nowrap px-3 py-3.5">
+									if r.IsRetiro {
+										<span class="font-medium text-destructive">{ r.Tipo }</span>
+									} else {
+										<span class="font-medium text-gain">{ r.Tipo }</span>
+									}
+								</td>
+								<td class={ "whitespace-nowrap px-3 py-3.5 text-right tabular-nums " + func() string {
+									if r.IsRetiro {
+										return "text-destructive"
+									}
+									return "text-foreground"
+								}() }>{ r.ARSFmt }</td>
+								<td class={ "whitespace-nowrap px-3 py-3.5 text-right tabular-nums " + func() string {
+									if r.IsRetiro {
+										return "text-destructive"
+									}
+									return "text-muted-foreground"
+								}() }>{ r.USDFmt }</td>
+								<td class="whitespace-nowrap py-3.5 pl-3 text-right">
+									<form
+										action={ templ.SafeURL(fmt.Sprintf("/depositos/%d/eliminar", r.ID)) }
+										method="POST"
+										onsubmit="return confirm('¿Eliminar este movimiento?');"
+									>
+										<button
+											type="submit"
+											title="Eliminar movimiento"
+											class="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+										>
+											<svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+												<path d="M3 6h18"></path>
+												<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+												<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+											</svg>
+										</button>
+									</form>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+
+			if data.TotalPages > 1 {
+				<div class="mt-4 flex items-center justify-between border-t border-border/70 pt-4 text-xs text-muted-foreground">
+					<span>Página { strconv.Itoa(data.Page) } de { strconv.Itoa(data.TotalPages) }</span>
+					<div class="flex items-center gap-1.5">
+						if data.Page > 1 {
+							<a
+								href={ templ.SafeURL(data.QueryURL(data.Page - 1)) }
+								hx-get={ data.QueryURL(data.Page - 1) }
+								hx-target="#depositos-tabla"
+								hx-swap="outerHTML"
+								hx-push-url="true"
+								class="rounded-lg border border-border bg-background px-3 py-1.5 font-medium text-foreground hover:bg-secondary"
+							>Anterior</a>
+						}
+						if data.Page < data.TotalPages {
+							<a
+								href={ templ.SafeURL(data.QueryURL(data.Page + 1)) }
+								hx-get={ data.QueryURL(data.Page + 1) }
+								hx-target="#depositos-tabla"
+								hx-swap="outerHTML"
+								hx-push-url="true"
+								class="rounded-lg border border-border bg-background px-3 py-1.5 font-medium text-foreground hover:bg-secondary"
+							>Siguiente</a>
+						}
+					</div>
+				</div>
+			}
+		}
+	</div>
+}

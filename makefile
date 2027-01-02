@@ -17,6 +17,11 @@ templ:
 	@echo "Generando vistas con templ..."
 	$(GOBIN)/templ generate 
 
+## Carga datos de demostración en PostgreSQL (usa el primer usuario existente o crea demo@trackinv.com)
+seed:
+	@echo "Cargando datos de ejemplo en PostgreSQL..."
+	docker compose exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < db/seed/demo.sql
+
 ## Construye y levanta los contenedores (api, db)
 build: sqlc templ
 	@echo "Construyendo y levantando contenedores (api, db)..."

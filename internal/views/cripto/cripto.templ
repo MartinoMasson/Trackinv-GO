@@ -1,0 +1,314 @@
+package cripto
+
+import "trackinv.com/internal/views/components/app"
+
+func gainCls(pos, neg bool) string {
+	if pos {
+		return "text-gain"
+	}
+	if neg {
+		return "text-destructive"
+	}
+	return "text-muted-foreground"
+}
+
+func currPillCls(active bool) string {
+	if active {
+		return "rounded-full bg-accent-gradient px-3.5 py-1 text-xs font-semibold text-white shadow-xs"
+	}
+	return "rounded-full px-3.5 py-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+}
+
+templ CriptoPage(data PageData) {
+	@app.Layout("criptomonedas", "Criptomoneda", data.UserName, data.UserEmail) {
+		<div class="space-y-6">
+			if data.FlashError != "" {
+				<div class="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive" role="alert">
+					{ data.FlashError }
+				</div>
+			}
+			if data.FlashSuccess != "" {
+				<div class="rounded-xl border border-gain/30 bg-gain/10 px-4 py-2.5 text-sm text-gain" role="status">
+					{ data.FlashSuccess }
+				</div>
+			}
+
+			@CriptoKPIs(data, false)
+
+			<div class="grid grid-cols-1 gap-6 xl:grid-cols-12">
+				<!-- Stablecoins (liquidez) -->
+				<section class="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6 xl:col-span-4">
+					<div class="mb-4 flex items-center justify-between gap-2">
+						<h2 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+							STABLECOINS (LIQUIDEZ)
+						</h2>
+						<span class="text-xs font-semibold tabular-nums text-foreground">
+							{ data.TotalStablecoinsFmt }
+						</span>
+					</div>
+
+					<form action="/cripto/stablecoins" method="POST" class="mb-5 flex flex-wrap items-end gap-2">
+						<div class="w-28">
+							<label for="st-ticker" class="mb-1 block text-xs font-medium text-muted-foreground">Ticker</label>
+							<select
+								id="st-ticker"
+								name="ticker"
+								class="h-9 w-full rounded-xl border border-border bg-background px-2.5 text-sm text-foreground focus:border-primary focus:outline-none"
+							>
+								for _, opt := range StablecoinOptions {
+									<option value={ opt }>{ opt }</option>
+								}
+							</select>
+						</div>
+						<div class="min-w-[110px] flex-1">
+							<label for="st-qty" class="mb-1 block text-xs font-medium text-muted-foreground">Cantidad</label>
+							<input
+								id="st-qty"
+								name="cantidad"
+								type="number"
+								step="any"
+								min="0"
+								required
+								placeholder="0,00"
+								class="h-9 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none"
+							/>
+						</div>
+						<button
+							type="submit"
+							class="inline-flex h-9 cursor-pointer items-center rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-xs transition-opacity hover:opacity-90"
+						>
+							Guardar
+						</button>
+					</form>
+
+					if len(data.Stablecoins) == 0 {
+						<div class="rounded-xl border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
+							Sin stablecoins cargadas todavía.
+						</div>
+					} else {
+						<table class="w-full border-collapse text-left text-sm">
+							<thead>
+								<tr class="border-b border-border text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+									<th class="py-2.5 pr-2">Ticker</th>
+									<th class="px-2 py-2.5 text-right">Cantidad</th>
+									<th class="px-2 py-2.5 text-right">≈ USD</th>
+									<th class="py-2.5 pl-2 text-right"></th>
+								</tr>
+							</thead>
+							<tbody class="divide-y divide-border/70">
+								for _, s := range data.Stablecoins {
+									<tr class="hover:bg-secondary/40">
+										<td class="py-3 pr-2 font-semibold text-foreground">{ s.Ticker }</td>
+										<td class="px-2 py-3 text-right tabular-nums text-foreground">{ s.CantidadFmt }</td>
+										<td class="px-2 py-3 text-right tabular-nums text-muted-foreground">{ s.USDFmt }</td>
+										<td class="py-3 pl-2 text-right">
+											<form
+												action={ templ.SafeURL("/cripto/stablecoins/" + s.Ticker + "/eliminar") }
+												method="POST"
+												onsubmit="return confirm('¿Eliminar esta stablecoin?');"
+											>
+												<button
+													type="submit"
+													title={ "Eliminar " + s.Ticker }
+													class="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+												>
+													<svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+														<path d="M3 6h18"></path>
+														<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+														<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+													</svg>
+												</button>
+											</form>
+										</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					}
+				</section>
+
+				<!-- Cripto posiciones -->
+				<section class="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6 xl:col-span-8">
+					<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+						<div class="flex items-center gap-2">
+							<h1 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+								CRIPTO
+							</h1>
+							<span id="cripto-loading" class="htmx-indicator inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+								<span class="size-3 animate-spin rounded-full border-2 border-muted-foreground/40 border-t-primary"></span>
+								Actualizando...
+							</span>
+						</div>
+
+						<div class="flex flex-wrap items-center gap-3">
+							<form
+								action="/cripto"
+								method="GET"
+								hx-get="/cripto"
+								hx-target="#cripto-contenido"
+								hx-swap="outerHTML"
+								hx-push-url="true"
+								hx-indicator="#cripto-loading"
+								hx-trigger="submit, input changed delay:300ms from:#cripto-search, search from:#cripto-search"
+							>
+								@CriptoHiddenState(data, false)
+								<input
+									id="cripto-search"
+									name="q"
+									type="search"
+									value={ data.Search }
+									placeholder="Buscar ticker..."
+									class="h-9 w-48 rounded-xl border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none"
+								/>
+							</form>
+							@CriptoCurrencyToggle(data, false)
+						</div>
+					</div>
+
+					@CriptoTablePartial(data, false)
+				</section>
+			</div>
+		</div>
+	}
+}
+
+templ CriptoHiddenState(data PageData, oob bool) {
+	<span id="cripto-hidden-state" if oob { hx-swap-oob="true" }>
+		<input type="hidden" name="currency" value={ data.Currency }/>
+		<input type="hidden" name="sort" value={ data.SortBy }/>
+		<input type="hidden" name="dir" value={ data.SortDir }/>
+	</span>
+}
+
+templ CriptoCurrencyToggle(data PageData, oob bool) {
+	<div
+		id="cripto-currency-toggle"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="inline-flex items-center rounded-full border border-border bg-secondary/70 p-0.5"
+	>
+		<a
+			href={ templ.SafeURL(data.CurrencyURL("USD")) }
+			hx-get={ data.CurrencyURL("USD") }
+			hx-target="#cripto-contenido"
+			hx-swap="outerHTML"
+			hx-push-url="true"
+			class={ currPillCls(data.Currency == "USD") }
+		>USD</a>
+		<a
+			href={ templ.SafeURL(data.CurrencyURL("ARS")) }
+			hx-get={ data.CurrencyURL("ARS") }
+			hx-target="#cripto-contenido"
+			hx-swap="outerHTML"
+			hx-push-url="true"
+			class={ currPillCls(data.Currency == "ARS") }
+		>ARS</a>
+	</div>
+}
+
+templ CriptoKPIs(data PageData, oob bool) {
+	<section
+		id="cripto-kpis"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
+	>
+		<article class="rounded-2xl border border-border bg-card p-5 shadow-sm">
+			<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{ data.TenenciaLabel }</p>
+			<p class="mt-3 font-display text-xl font-bold tabular-nums text-foreground">{ data.TotalTenenciaFmt }</p>
+		</article>
+		<article class="rounded-2xl border border-border bg-card p-5 shadow-sm">
+			<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{ data.RendLabel }</p>
+			<p class={ "mt-3 font-display text-xl font-bold tabular-nums " + func() string {
+				if data.TotalGPPos {
+					return "text-gain"
+				}
+				return "text-foreground"
+			}() }>{ data.TotalGPFmt }</p>
+		</article>
+		<article class="rounded-2xl border border-border bg-card p-5 shadow-sm">
+			<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">RENDIMIENTO (%)</p>
+			<p class={ "mt-3 font-display text-xl font-bold tabular-nums " + gainCls(data.TotalRendPos, data.TotalRendNeg) }>
+				{ data.TotalRendPctFmt }
+			</p>
+		</article>
+		<article class="rounded-2xl border border-border bg-card p-5 shadow-sm">
+			<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">TOP GANADOR</p>
+			if data.TopGanador.HasData {
+				<div class="mt-3 flex items-baseline justify-between gap-2">
+					<span class="font-display text-lg font-bold text-foreground">{ data.TopGanador.Ticker }</span>
+					<span class={ "text-sm font-semibold tabular-nums " + gainCls(data.TopGanador.IsPositive, data.TopGanador.IsNegative) }>
+						{ data.TopGanador.VarFmt }
+					</span>
+				</div>
+			} else {
+				<p class="mt-3 text-lg font-semibold text-muted-foreground">—</p>
+			}
+		</article>
+		<article class="rounded-2xl border border-border bg-card p-5 shadow-sm">
+			<p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">TOP PERDEDOR</p>
+			if data.TopPerdedor.HasData {
+				<div class="mt-3 flex items-baseline justify-between gap-2">
+					<span class="font-display text-lg font-bold text-foreground">{ data.TopPerdedor.Ticker }</span>
+					<span class={ "text-sm font-semibold tabular-nums " + gainCls(data.TopPerdedor.IsPositive, data.TopPerdedor.IsNegative) }>
+						{ data.TopPerdedor.VarFmt }
+					</span>
+				</div>
+			} else {
+				<p class="mt-3 text-lg font-semibold text-muted-foreground">—</p>
+			}
+		</article>
+	</section>
+}
+
+templ CriptoTablePartial(data PageData, oob bool) {
+	if oob {
+		@CriptoKPIs(data, true)
+		@CriptoCurrencyToggle(data, true)
+		@CriptoHiddenState(data, true)
+	}
+
+	<div id="cripto-contenido">
+		if len(data.Positions) == 0 {
+			<div class="rounded-xl border border-dashed border-border py-12 text-center">
+				<p class="text-sm font-medium text-foreground">No hay criptomonedas activas</p>
+				<p class="mt-1 text-xs text-muted-foreground">Cargá operaciones de instrumento Cripto desde la pestaña Operaciones.</p>
+			</div>
+		} else {
+			<div class="overflow-x-auto">
+				<table class="w-full min-w-[780px] border-collapse text-left text-sm">
+					<thead>
+						<tr class="border-b border-border text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+							<th class="py-3 pr-3">Ticker</th>
+							<th class="px-3 py-3 text-right">PPC</th>
+							<th class="px-3 py-3 text-right">Cantidad</th>
+							<th class="px-3 py-3 text-right">Precio</th>
+							<th class="px-3 py-3 text-right">Tenencia</th>
+							<th class="px-3 py-3 text-right">% Cartera</th>
+							<th class="px-3 py-3 text-right">Rend.</th>
+							<th class="px-3 py-3 text-right">Rend. %</th>
+							<th class="py-3 pl-3 text-right">Días</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-border/70">
+						for _, c := range data.Positions {
+							<tr class="hover:bg-secondary/40">
+								<td class="whitespace-nowrap py-3.5 pr-3 font-semibold text-foreground">{ c.Ticker }</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-muted-foreground">{ c.PPCFmt }</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-foreground">{ c.CantidadFmt }</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-muted-foreground">{ c.PrecioFmt }</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right font-medium tabular-nums text-foreground">{ c.TenenciaFmt }</td>
+								<td class="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-muted-foreground">{ c.PesoFmt }</td>
+								<td class={ "whitespace-nowrap px-3 py-3.5 text-right font-medium tabular-nums " + gainCls(c.GPIsPos, c.GPIsNeg) }>{ c.GPFmt }</td>
+								<td class={ "whitespace-nowrap px-3 py-3.5 text-right font-medium tabular-nums " + gainCls(c.RendIsPos, c.RendIsNeg) }>{ c.RendFmt }</td>
+								<td class="whitespace-nowrap py-3.5 pl-3 text-right text-xs text-muted-foreground">{ c.DiasFmt }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</div>
+}

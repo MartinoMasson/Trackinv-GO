@@ -14,6 +14,14 @@ templ Layout() {
                 content="TrackInv: gestioná tus inversiones, analizá tu cartera y seguí tu patrimonio en pesos y dólares."
             />
 
+            <!-- Tipografías (Manrope, Inter, JetBrains Mono) -->
+            <link rel="preconnect" href="https://fonts.googleapis.com"/>
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+            <link
+                href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+                rel="stylesheet"
+            />
+
             <!-- Tailwind CSS -->
             <link
                 rel="stylesheet"
@@ -67,7 +75,7 @@ templ Layout() {
             ></script>
         </head>
 
-        <body class="min-h-screen bg-background text-foreground antialiased">
+        <body class="min-h-screen text-foreground antialiased">
             { children... }
         </body>
     </html>

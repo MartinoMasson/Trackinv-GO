@@ -38,11 +38,6 @@ func (q *Queries) CreateActivo(ctx context.Context, arg CreateActivoParams) erro
 }
 
 const createOperation = `-- name: CreateOperation :exec
-/* =====================================================
-   OPERACIONES
-   ===================================================== */
-
-
 
 INSERT INTO operations ( user_id, ticker, instrumento, operation, precio, cantidad, total_usd, total_ars )
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -95,11 +90,86 @@ func (q *Queries) DeleteOperacion(ctx context.Context, arg DeleteOperacionParams
 	return result.RowsAffected()
 }
 
-const getAcciones = `-- name: GetAcciones :many
-/* =====================================================
-   ACCIONES / CEDEARS
-   ===================================================== */
+const filterOperaciones = `-- name: FilterOperaciones :many
+SELECT id, ticker, instrumento, operation, precio, moneda_precio, cantidad, total_usd, total_ars, fecha, COUNT(*) OVER() AS total_count
+FROM operations
+WHERE user_id = $1
+  AND ($2::timestamptz IS NULL OR fecha >= $2::timestamptz)
+  AND ($3::timestamptz IS NULL OR fecha < $3::timestamptz)
+  AND ($4::text IS NULL OR operation = $4::text)
+  AND ($5::text IS NULL OR ticker ILIKE '%' || $5::text || '%')
+ORDER BY fecha DESC, id DESC
+LIMIT $6::int OFFSET $7::int
+`
 
+type FilterOperacionesParams struct {
+	UserID     int32          `json:"user_id"`
+	FechaDesde sql.NullTime   `json:"fecha_desde"`
+	FechaHasta sql.NullTime   `json:"fecha_hasta"`
+	Tipo       sql.NullString `json:"tipo"`
+	Ticker     sql.NullString `json:"ticker"`
+	LimitRows  int32          `json:"limit_rows"`
+	OffsetRows int32          `json:"offset_rows"`
+}
+
+type FilterOperacionesRow struct {
+	ID           int32     `json:"id"`
+	Ticker       string    `json:"ticker"`
+	Instrumento  string    `json:"instrumento"`
+	Operation    string    `json:"operation"`
+	Precio       string    `json:"precio"`
+	MonedaPrecio string    `json:"moneda_precio"`
+	Cantidad     string    `json:"cantidad"`
+	TotalUsd     string    `json:"total_usd"`
+	TotalArs     string    `json:"total_ars"`
+	Fecha        time.Time `json:"fecha"`
+	TotalCount   int64     `json:"total_count"`
+}
+
+func (q *Queries) FilterOperaciones(ctx context.Context, arg FilterOperacionesParams) ([]FilterOperacionesRow, error) {
+	rows, err := q.db.QueryContext(ctx, filterOperaciones,
+		arg.UserID,
+		arg.FechaDesde,
+		arg.FechaHasta,
+		arg.Tipo,
+		arg.Ticker,
+		arg.LimitRows,
+		arg.OffsetRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FilterOperacionesRow
+	for rows.Next() {
+		var i FilterOperacionesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Ticker,
+			&i.Instrumento,
+			&i.Operation,
+			&i.Precio,
+			&i.MonedaPrecio,
+			&i.Cantidad,
+			&i.TotalUsd,
+			&i.TotalArs,
+			&i.Fecha,
+			&i.TotalCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getAcciones = `-- name: GetAcciones :many
 SELECT o.ticker, a.nombre, a.sector, a.pais, a.ratio_conversion,
     MAX(o.fecha) AS ultima_operacion,
     SUM(
@@ -178,6 +248,68 @@ func (q *Queries) GetAcciones(ctx context.Context, arg GetAccionesParams) ([]Get
 			&i.FlujoNetoUsd,
 			&i.FlujoNetoArs,
 			&i.TotalCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getAccionesOperaciones = `-- name: GetAccionesOperaciones :many
+/* =====================================================
+   ACCIONES / CEDEARS
+   ===================================================== */
+
+SELECT o.id, o.ticker, a.nombre, a.sector, a.pais, a.ratio_conversion,
+    o.operation, o.cantidad, o.total_usd, o.total_ars, o.fecha
+FROM operations o
+JOIN activos_financieros a ON o.ticker = a.ticker
+WHERE o.user_id = $1 AND o.instrumento = 'Acciones'
+ORDER BY o.fecha ASC, o.id ASC
+`
+
+type GetAccionesOperacionesRow struct {
+	ID              int32          `json:"id"`
+	Ticker          string         `json:"ticker"`
+	Nombre          string         `json:"nombre"`
+	Sector          sql.NullString `json:"sector"`
+	Pais            sql.NullString `json:"pais"`
+	RatioConversion string         `json:"ratio_conversion"`
+	Operation       string         `json:"operation"`
+	Cantidad        string         `json:"cantidad"`
+	TotalUsd        string         `json:"total_usd"`
+	TotalArs        string         `json:"total_ars"`
+	Fecha           time.Time      `json:"fecha"`
+}
+
+func (q *Queries) GetAccionesOperaciones(ctx context.Context, userID int32) ([]GetAccionesOperacionesRow, error) {
+	rows, err := q.db.QueryContext(ctx, getAccionesOperaciones, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetAccionesOperacionesRow
+	for rows.Next() {
+		var i GetAccionesOperacionesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Ticker,
+			&i.Nombre,
+			&i.Sector,
+			&i.Pais,
+			&i.RatioConversion,
+			&i.Operation,
+			&i.Cantidad,
+			&i.TotalUsd,
+			&i.TotalArs,
+			&i.Fecha,
 		); err != nil {
 			return nil, err
 		}

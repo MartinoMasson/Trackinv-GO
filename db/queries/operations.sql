@@ -1,8 +1,3 @@
-/* =====================================================
-   OPERACIONES
-   ===================================================== */
-
-
 /* ===================== INSERT ===================== */
 
 -- name: CreateOperation :exec
@@ -23,6 +18,18 @@ FROM operations
 WHERE user_id = $1
 ORDER BY fecha DESC, id DESC
 LIMIT $2 OFFSET $3;
+
+
+-- name: FilterOperaciones :many
+SELECT id, ticker, instrumento, operation, precio, moneda_precio, cantidad, total_usd, total_ars, fecha, COUNT(*) OVER() AS total_count
+FROM operations
+WHERE user_id = sqlc.arg('user_id')
+  AND (sqlc.narg('fecha_desde')::timestamptz IS NULL OR fecha >= sqlc.narg('fecha_desde')::timestamptz)
+  AND (sqlc.narg('fecha_hasta')::timestamptz IS NULL OR fecha < sqlc.narg('fecha_hasta')::timestamptz)
+  AND (sqlc.narg('tipo')::text IS NULL OR operation = sqlc.narg('tipo')::text)
+  AND (sqlc.narg('ticker')::text IS NULL OR ticker ILIKE '%' || sqlc.narg('ticker')::text || '%')
+ORDER BY fecha DESC, id DESC
+LIMIT sqlc.arg('limit_rows')::int OFFSET sqlc.arg('offset_rows')::int;
 
 
 -- name: GetOperacionesByTipo :many
@@ -72,6 +79,15 @@ AND user_id = $2;
 /* =====================================================
    ACCIONES / CEDEARS
    ===================================================== */
+
+-- name: GetAccionesOperaciones :many
+SELECT o.id, o.ticker, a.nombre, a.sector, a.pais, a.ratio_conversion,
+    o.operation, o.cantidad, o.total_usd, o.total_ars, o.fecha
+FROM operations o
+JOIN activos_financieros a ON o.ticker = a.ticker
+WHERE o.user_id = $1 AND o.instrumento = 'Acciones'
+ORDER BY o.fecha ASC, o.id ASC;
+
 
 -- name: GetAcciones :many
 SELECT o.ticker, a.nombre, a.sector, a.pais, a.ratio_conversion,

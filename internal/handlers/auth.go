@@ -49,7 +49,7 @@ func ProcessLoginHandler(queries *sqlc.Queries, isProd bool) http.HandlerFunc {
 		user, err := queries.GetUserForAuth(r.Context(), email)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
-				renderAuthError(w, r, http.StatusUnauthorized, "Email o contraseña incorrectos.")
+				renderAuthError(w, r, http.StatusUnauthorized, "Email incorrectos.")
 				return
 			}
 			slog.Error("error consultando usuario para login", "err", err)
@@ -83,16 +83,16 @@ func ProcessLoginHandler(queries *sqlc.Queries, isProd bool) http.HandlerFunc {
 			if _, errLock := queries.RegisterFailedLogin(r.Context(), user.ID); errLock != nil && !errors.Is(errLock, sql.ErrNoRows) {
 				slog.Error("error registrando intento fallido", "user_id", user.ID, "err", errLock)
 			}
-			renderAuthError(w, r, http.StatusUnauthorized, "Email o contraseña incorrectos.")
+			renderAuthError(w, r, http.StatusUnauthorized, "Contraseña incorrectos.")
 			return
 		}
 
 		// 5. Verificar email (si corresponde)
-		if !user.EmailVerified && (!user.VerificationExpira.Valid || user.VerificationExpira.Time.Before(time.Now())) {
-			w.Header().Set("X-Requiere-Verificacion", "true")
-			renderAuthError(w, r, http.StatusForbidden, "Verificá tu email para continuar.")
-			return
-		}
+		// if !user.EmailVerified && (!user.VerificationExpira.Valid || user.VerificationExpira.Time.Before(time.Now())) {
+		// 	w.Header().Set("X-Requiere-Verificacion", "true")
+		// 	renderAuthError(w, r, http.StatusForbidden, "Verificá tu email para continuar.")
+		// 	return
+		// }
 
 		// 6. Resetear intentos fallidos si tenía
 		if user.IntentosFallidos > 0 {
@@ -107,7 +107,7 @@ func ProcessLoginHandler(queries *sqlc.Queries, isProd bool) http.HandlerFunc {
 			return
 		}
 
-		w.Header().Set("HX-Redirect", "/")
+		w.Header().Set("HX-Redirect", "/dashboard")
 		w.WriteHeader(http.StatusOK)
 	}
 }
@@ -225,11 +225,11 @@ func ProcessLoginGoogleHandler(queries *sqlc.Queries, googleClientID string, isP
 
 		// Funciona tanto si el POST viene de HTMX como si viene directo del botón oficial de Google
 		if r.Header.Get("HX-Request") == "true" {
-			w.Header().Set("HX-Redirect", "/")
+			w.Header().Set("HX-Redirect", "/dashboard")
 			w.WriteHeader(http.StatusOK)
 			return
 		}
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
 	}
 }
 
@@ -369,7 +369,7 @@ func ProcessSignupHandler(queries *sqlc.Queries, isProd bool) http.HandlerFunc {
 			return
 		}
 
-		w.Header().Set("HX-Redirect", "/")
+		w.Header().Set("HX-Redirect", "/dashboard")
 		w.WriteHeader(http.StatusOK)
 	}
 }

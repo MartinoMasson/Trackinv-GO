@@ -1,0 +1,194 @@
+package account
+
+import (
+	"strconv"
+
+	"trackinv.com/internal/views/components/app"
+)
+
+type PerfilData struct {
+	UserName         string
+	UserEmail        string
+	Role             string
+	Estado           string
+	MemberSince      string
+	PlanNombre       string
+	TotalOperaciones int64
+	TotalDepositos   int64
+	FlashError       string
+	FlashSuccess     string
+}
+
+type PasswordData struct {
+	UserName     string
+	UserEmail    string
+	HasPassword  bool
+	FlashError   string
+	FlashSuccess string
+}
+
+const accInputCls = "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+
+templ PerfilPage(data PerfilData) {
+	@app.Layout("", "Mi perfil", data.UserName, data.UserEmail) {
+		<div class="mx-auto max-w-4xl space-y-6">
+			if data.FlashError != "" {
+				<div class="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive" role="alert">
+					{ data.FlashError }
+				</div>
+			}
+			if data.FlashSuccess != "" {
+				<div class="rounded-xl border border-gain/30 bg-gain/10 px-4 py-2.5 text-sm text-gain" role="status">
+					{ data.FlashSuccess }
+				</div>
+			}
+
+			<!-- Datos del perfil -->
+			<section class="rounded-2xl border border-border bg-card p-6 shadow-sm">
+				<div class="mb-5 flex flex-wrap items-center justify-between gap-4">
+					<div>
+						<h1 class="text-lg font-bold text-foreground">{ data.UserName }</h1>
+						<p class="text-sm text-muted-foreground">{ data.UserEmail }</p>
+						<div class="mt-2 flex items-center gap-2">
+							if data.Role == "ADMIN" {
+								<span class="rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary">Admin</span>
+							}
+							<span class="rounded-full bg-gain/15 px-2.5 py-0.5 text-xs font-semibold text-gain">
+								if data.Estado == "ACTIVO" {
+									Cuenta activa
+								} else {
+									{ data.Estado }
+								}
+							</span>
+						</div>
+					</div>
+					<a href="/password" class="rounded-xl border border-border bg-background px-4 py-2 text-xs font-semibold text-foreground hover:bg-secondary">
+						Cambiar contraseña
+					</a>
+				</div>
+
+				<form action="/perfil" method="POST" class="space-y-4 border-t border-border/70 pt-5">
+					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+						<div>
+							<label for="perfil-name" class="mb-1.5 block text-xs font-medium text-muted-foreground">Nombre</label>
+							<input id="perfil-name" name="name" type="text" required value={ data.UserName } class={ accInputCls }/>
+						</div>
+						<div>
+							<label class="mb-1.5 block text-xs font-medium text-muted-foreground">Email</label>
+							<input type="email" value={ data.UserEmail } disabled class={ accInputCls + " cursor-not-allowed opacity-70" }/>
+						</div>
+					</div>
+					<button type="submit" class="inline-flex cursor-pointer items-center rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90">
+						Guardar cambios
+					</button>
+				</form>
+			</section>
+
+			<!-- Estado y actividad -->
+			<div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+				<section class="rounded-2xl border border-border bg-card p-6 shadow-sm">
+					<h2 class="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">ESTADO DE LA CUENTA</h2>
+					<dl class="space-y-3 text-sm">
+						<div class="flex justify-between">
+							<dt class="text-muted-foreground">Plan actual</dt>
+							<dd class="font-semibold text-foreground">{ data.PlanNombre }</dd>
+						</div>
+						<div class="flex justify-between">
+							<dt class="text-muted-foreground">Miembro desde</dt>
+							<dd class="font-medium text-foreground">{ data.MemberSince }</dd>
+						</div>
+						<div class="flex justify-between">
+							<dt class="text-muted-foreground">Estado</dt>
+							<dd class="font-semibold text-gain">{ data.Estado }</dd>
+						</div>
+					</dl>
+				</section>
+
+				<section class="rounded-2xl border border-border bg-card p-6 shadow-sm">
+					<h2 class="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">ACTIVIDAD</h2>
+					<dl class="space-y-3 text-sm">
+						<div class="flex justify-between">
+							<dt class="text-muted-foreground">Operaciones cargadas</dt>
+							<dd class="font-semibold tabular-nums text-foreground">{ strconv.FormatInt(data.TotalOperaciones, 10) }</dd>
+						</div>
+						<div class="flex justify-between">
+							<dt class="text-muted-foreground">Depósitos cargados</dt>
+							<dd class="font-semibold tabular-nums text-foreground">{ strconv.FormatInt(data.TotalDepositos, 10) }</dd>
+						</div>
+					</dl>
+				</section>
+			</div>
+
+			<!-- Zona peligrosa -->
+			<section class="rounded-2xl border border-destructive/30 bg-card p-6 shadow-sm">
+				<h2 class="text-xs font-semibold uppercase tracking-wider text-destructive">ELIMINAR CUENTA</h2>
+				<p class="mt-2 text-xs text-muted-foreground">
+					Esta acción es permanente y eliminará tus datos, operaciones y depósitos cargados.
+				</p>
+				<form
+					action="/perfil/eliminar"
+					method="POST"
+					onsubmit="return confirm('¿Seguro que querés eliminar tu cuenta permanentemente? Esta acción no se puede deshacer.');"
+					class="mt-4"
+				>
+					<button type="submit" class="inline-flex cursor-pointer items-center rounded-xl border border-destructive px-4 py-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-white">
+						Eliminar mi cuenta
+					</button>
+				</form>
+			</section>
+		</div>
+	}
+}
+
+templ PasswordPage(data PasswordData) {
+	@app.Layout("", "Cambiar contraseña", data.UserName, data.UserEmail) {
+		<div class="mx-auto max-w-2xl space-y-6">
+			if data.FlashError != "" {
+				<div class="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive" role="alert">
+					{ data.FlashError }
+				</div>
+			}
+			if data.FlashSuccess != "" {
+				<div class="rounded-xl border border-gain/30 bg-gain/10 px-4 py-2.5 text-sm text-gain" role="status">
+					{ data.FlashSuccess }
+				</div>
+			}
+
+			<section class="rounded-2xl border border-border bg-card p-6 shadow-sm">
+				<h1 class="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+					CAMBIAR CONTRASEÑA
+				</h1>
+
+				if !data.HasPassword {
+					<p class="text-sm text-muted-foreground">
+						Tu cuenta fue creada con Google y no tiene una contraseña local configurada.
+					</p>
+				} else {
+					<form action="/password" method="POST" class="space-y-4">
+						<div>
+							<label for="pw-actual" class="mb-1.5 block text-xs font-medium text-muted-foreground">Contraseña actual</label>
+							<input id="pw-actual" name="actual" type="password" required autocomplete="current-password" class={ accInputCls }/>
+						</div>
+						<div>
+							<label for="pw-nueva" class="mb-1.5 block text-xs font-medium text-muted-foreground">Contraseña nueva</label>
+							<input id="pw-nueva" name="nueva" type="password" required autocomplete="new-password" class={ accInputCls }/>
+							<p class="mt-1 text-[11px] text-muted-foreground">Mínimo 8 caracteres, una mayúscula, una minúscula, un número y un símbolo.</p>
+						</div>
+						<div>
+							<label for="pw-repetir" class="mb-1.5 block text-xs font-medium text-muted-foreground">Repetir contraseña nueva</label>
+							<input id="pw-repetir" name="repetir" type="password" required autocomplete="new-password" class={ accInputCls }/>
+						</div>
+						<div class="flex items-center gap-3 pt-2">
+							<button type="submit" class="inline-flex cursor-pointer items-center rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90">
+								Cambiar contraseña
+							</button>
+							<a href="/perfil" class="inline-flex items-center rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground hover:bg-secondary">
+								Volver al perfil
+							</a>
+						</div>
+					</form>
+				}
+			</section>
+		</div>
+	}
+}
